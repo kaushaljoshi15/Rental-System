@@ -104,15 +104,15 @@ export function BookingWidget({ product }: { product: ProductSummary }) {
                 to ensure valid HTML inside the Button component.
                 Added 'h-auto' to allow the button to grow.
             */}
-            <Button 
-              variant="outline" 
-              className="w-full h-auto p-0 border-0 hover:bg-transparent shadow-none block"
+            <button
+              type="button"
+              className="w-full block text-left p-0 border-0 bg-transparent shadow-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A880]/50 rounded-lg"
             >
               <span className="flex flex-col gap-2.5 sm:grid sm:grid-cols-2 sm:gap-3 w-full">
                 
                 {/* Pick-Up Box */}
-                <span className="p-3 border rounded-lg bg-white text-left shadow-sm hover:border-[#C5A880] hover:ring-1 hover:ring-[#C5A880]/30 transition-all group cursor-pointer relative block w-full">
-                   <span className="block text-[10px] text-slate-500 uppercase font-bold tracking-wider mb-1">
+                <span className="p-3 border rounded-lg bg-white text-left shadow-sm hover:border-[#C5A880] hover:ring-1 hover:ring-[#C5A880]/30 transition-all group cursor-pointer relative block w-full min-w-0">
+                   <span className="block text-[10px] text-slate-500 font-bold tracking-tight whitespace-nowrap mb-1">
                      Pick-up Date
                    </span>
                    <span className="font-semibold text-slate-900 flex items-center gap-2">
@@ -124,8 +124,8 @@ export function BookingWidget({ product }: { product: ProductSummary }) {
                 </span>
 
                 {/* Return Box */}
-                <span className="p-3 border rounded-lg bg-white text-left shadow-sm hover:border-[#C5A880] hover:ring-1 hover:ring-[#C5A880]/30 transition-all group cursor-pointer relative block w-full">
-                   <span className="block text-[10px] text-slate-500 uppercase font-bold tracking-wider mb-1">
+                <span className="p-3 border rounded-lg bg-white text-left shadow-sm hover:border-[#C5A880] hover:ring-1 hover:ring-[#C5A880]/30 transition-all group cursor-pointer relative block w-full min-w-0">
+                   <span className="block text-[10px] text-slate-500 font-bold tracking-tight whitespace-nowrap mb-1">
                      Return Date
                    </span>
                    <span className="font-semibold text-slate-900 flex items-center gap-2">
@@ -142,7 +142,7 @@ export function BookingWidget({ product }: { product: ProductSummary }) {
                 </span>
 
               </span>
-            </Button>
+            </button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="end">
             <Calendar

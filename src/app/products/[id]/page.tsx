@@ -12,6 +12,7 @@ import { ProductUnifiedDetailCard } from "@/components/product-unified-detail-ca
 import { SimilarProductsSection } from "@/components/similar-products-section"
 import { RecentlyViewedSection } from "@/components/recently-viewed-section"
 import { RecentlyViewedTracker } from "@/components/recently-viewed-tracker"
+import { ProductBreadcrumbsBar } from "@/components/product-breadcrumbs-bar"
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params
@@ -118,32 +119,26 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   })
 
   return (
-    <div className="min-h-screen bg-[#F5F4F2] flex flex-col font-sans">
-      <RecentlyViewedTracker productId={product.id} />
+    <div className="min-h-screen bg-white flex flex-col font-sans">
+      <RecentlyViewedTracker 
+        productId={product.id}
+        productName={product.name}
+        image={product.image}
+        priceDaily={product.priceDaily}
+        categoryId={product.categoryId}
+        categoryName={product.category?.name}
+        categorySlug={product.category?.slug}
+      />
       <Navbar />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-grow space-y-10">
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full flex-grow space-y-8">
 
-        {/* --- Top Breadcrumb Navigation --- */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#E5E4E2] pb-3">
-          <Link href="/products">
-            <Button
-              variant="ghost"
-              className="pl-0 hover:bg-transparent text-[#6F4E37] hover:text-black font-bold text-xs sm:text-sm transition-colors cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4 mr-2" /> Back to Catalog
-            </Button>
-          </Link>
-          <div className="text-xs text-[#8D7B68] font-medium flex items-center gap-1.5 flex-wrap">
-            <Link href="/" className="hover:underline">Home</Link>
-            <span>/</span>
-            <Link href="/products" className="hover:underline">{product.category?.name || "Equipment"}</Link>
-            <span>/</span>
-            <span className="text-slate-900 font-semibold truncate max-w-[200px] sm:max-w-[320px]">
-              {product.name}
-            </span>
-          </div>
-        </div>
+        {/* --- Top E-Commerce Breadcrumb & Exit Navigation --- */}
+        <ProductBreadcrumbsBar
+          productName={product.name}
+          categoryName={product.category?.name || "Equipment"}
+          categorySlug={product.category?.slug || ""}
+        />
 
         {/* ========================================================= */}
         {/* FLIPKART DESKTOP 2-COLUMN LAYOUT:                         */}

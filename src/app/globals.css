@@ -489,3 +489,292 @@
     radial-gradient(circle at 88% 85%, rgba(230, 224, 240, 0.5) 0%, transparent 50%);
   background-attachment: fixed;
 }
+
+
+/* ========================================================= */
+/* MYNTRA-STYLE FESTIVE, LUXURY & MARQUEE ANIMATIONS        */
+/* ========================================================= */
+
+@keyframes shimmerGold {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+.animate-shimmer-gold {
+  background: linear-gradient(
+    90deg,
+    #6F4E37 0%,
+    #C5A880 25%,
+    #FFF4D2 50%,
+    #C5A880 75%,
+    #6F4E37 100%
+  );
+  background-size: 200% auto;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: shimmerGold 4s linear infinite;
+}
+
+.animate-shimmer-gold-bright {
+  background: linear-gradient(
+    90deg,
+    #C5A880 0%,
+    #FFFFFF 30%,
+    #FFD700 50%,
+    #FFFFFF 70%,
+    #C5A880 100%
+  );
+  background-size: 200% auto;
+  color: transparent;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: shimmerGold 3.5s linear infinite;
+}
+
+@keyframes marqueeBulbPulse {
+  0%, 100% {
+    opacity: 0.95;
+    box-shadow: 0 0 8px rgba(255, 215, 0, 0.7), inset 0 0 5px rgba(255, 215, 0, 0.4);
+  }
+  50% {
+    opacity: 0.4;
+    box-shadow: 0 0 2px rgba(255, 215, 0, 0.2), inset 0 0 1px rgba(255, 215, 0, 0.1);
+  }
+}
+
+.animate-marquee-bulb {
+  animation: marqueeBulbPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes sparkleGlint {
+  0%, 100% {
+    transform: scale(0.7) rotate(0deg);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(1.2) rotate(180deg);
+    opacity: 1;
+  }
+}
+
+.animate-sparkle-glint {
+  animation: sparkleGlint 2.4s ease-in-out infinite;
+}
+
+/* Senior E-Commerce Luxury Card Glow & Chasing Marquee */
+@keyframes marqueeChase {
+  0% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 36; }
+}
+.animate-marquee-chase {
+  animation: marqueeChase 3s linear infinite;
+}
+.luxury-card-glow {
+  border: 1px solid rgba(197, 168, 128, 0.35);
+  box-shadow: 0 4px 20px -2px rgba(111, 78, 55, 0.06), 0 0 15px -3px rgba(197, 168, 128, 0.12);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.luxury-card-glow:hover {
+  border-color: #C5A880;
+  box-shadow: 0 16px 36px -4px rgba(111, 78, 55, 0.14), 0 0 25px 2px rgba(197, 168, 128, 0.28);
+  transform: translateY(-4px);
+}
+.twilight-stage-glow {
+  background: radial-gradient(circle at 50% 0%, rgba(30, 41, 90, 0.9) 0%, rgba(15, 26, 54, 0.98) 60%, #0A1024 100%);
+  border: 1px solid rgba(197, 168, 128, 0.4);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* ========================================================= */
+/* NEXT-LEVEL MOBILE OBSIDIAN & LIQUID-GOLD DOCK ANIMATIONS  */
+/* ========================================================= */
+@keyframes dockRimShimmer {
+  0% {
+    transform: translateX(-120%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  80% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(220%);
+    opacity: 0;
+  }
+}
+
+.animate-dock-rim {
+  animation: dockRimShimmer 5.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes dockTapWave {
+  0% {
+    transform: scale(0.35);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.animate-dock-wave {
+  animation: dockTapWave 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes badgeBreath {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(244, 63, 94, 0);
+  }
+}
+
+.animate-badge-breath {
+  animation: badgeBreath 2.2s ease-in-out infinite;
+}
+
+/* ========================================================= */
+/* WINTER & CHRISTMAS FALLING ICE CRYSTALS ANIMATION         */
+/* ========================================================= */
+@keyframes winterSnowFall {
+  0% {
+    transform: translate3d(0, -16px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(var(--snow-drift, 12px), var(--snow-fall-dist, 180px), 0) rotate(180deg);
+    opacity: 0;
+  }
+}
+
+.animate-winter-snow {
+  animation: winterSnowFall var(--snow-duration, 7s) linear var(--snow-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+/* ========================================================= */
+/* DISTINCT CHRISTMAS & WINTER SECTION SCENE ANIMATIONS      */
+/* ========================================================= */
+
+/* 1. Flying Santa Sleigh Aerial Arc across container */
+@keyframes santaFlightArc {
+  0% {
+    transform: translate3d(0%, 10px, 0) rotate(-2.5deg);
+    opacity: 0;
+  }
+  8% {
+    opacity: 1;
+  }
+  50% {
+    transform: translate3d(50%, -6px, 0) rotate(0deg);
+    opacity: 1;
+  }
+  92% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(100%, 10px, 0) rotate(2.5deg);
+    opacity: 0;
+  }
+}
+
+.animate-santa-flight {
+  animation: santaFlightArc 15s linear infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes santaBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-4px) rotate(-1.5deg);
+  }
+}
+
+.animate-santa-bob {
+  animation: santaBob 1.3s ease-in-out infinite;
+}
+
+/* 2. Warm Christmas Fairy Lights Twinkle */
+@keyframes fairyTwinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
+  }
+}
+
+.animate-fairy-twinkle {
+  animation: fairyTwinkle var(--twinkle-dur, 2.4s) ease-in-out var(--twinkle-delay, 0s) infinite;
+}
+
+/* 3. Polar Aurora Borealis Drift */
+@keyframes auroraDrift {
+  0%, 100% {
+    transform: translate3d(-6%, 0, 0) scale(1) skewX(-6deg);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(6%, -10px, 0) scale(1.08) skewX(6deg);
+    opacity: 0.85;
+  }
+}
+
+.animate-aurora-drift {
+  animation: auroraDrift 11s ease-in-out infinite;
+}
+
+/* 4. Rotating Polar Crystal Medallion Halo (Light Winter Mobile Dock) */
+@keyframes crystalHaloSpin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-crystal-halo {
+  animation: crystalHaloSpin 20s linear infinite;
+}
+
+/* 5. Champagne Fizz & Warm Hearth Ember Rise */
+@keyframes champagneRise {
+  0% {
+    transform: translate3d(0, 12px, 0) scale(0.75);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.7;
+  }
+  80% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translate3d(var(--bubble-dx, 6px), -95px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.animate-champagne-rise {
+  animation: champagneRise var(--bubble-dur, 6s) ease-in-out var(--bubble-delay, 0s) infinite;
+}

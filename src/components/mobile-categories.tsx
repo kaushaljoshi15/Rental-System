@@ -107,15 +107,15 @@ function SidebarTabButton({ tab, isActive, onClick, buttonRef }: SidebarTabButto
       ref={buttonRef}
       onClick={onClick}
       className={`w-full py-4.5 px-1.5 flex flex-col items-center justify-center gap-2 transition-all relative border-l-[3.5px] ${isActive
-          ? "bg-white text-blue-600 border-blue-600 font-extrabold shadow-[2px_0_8px_rgba(0,0,0,0.02)]"
-          : "text-slate-500 border-transparent hover:bg-slate-100/50"
+          ? "bg-white text-[#6F4E37] border-[#C5A880] font-extrabold shadow-[4px_0_16px_rgba(197,168,128,0.12)]"
+          : "text-slate-500 border-transparent hover:bg-[#FAF5EF]/70"
         }`}
       style={{ WebkitTapHighlightColor: "transparent" }}
     >
       <div
         className={`w-13 h-13 rounded-2xl flex items-center justify-center shadow-sm relative overflow-hidden transition-all duration-300 ${isActive
-            ? "bg-blue-50/50 border border-blue-200/40 scale-105 shadow-md shadow-blue-500/5"
-            : "bg-slate-200/40 border border-slate-200/30 text-slate-500"
+            ? "bg-[#FAF5EF] border-2 border-[#C5A880] scale-105 shadow-[0_6px_16px_rgba(197,168,128,0.28)]"
+            : "bg-white/80 border border-[#E5E4E2] text-slate-500"
           }`}
       >
         {tab.image && !imageError ? (
@@ -127,10 +127,10 @@ function SidebarTabButton({ tab, isActive, onClick, buttonRef }: SidebarTabButto
               }`}
           />
         ) : (
-          <TabIcon className={`w-5 h-5 transition-all duration-300 ${isActive ? "text-blue-650 scale-110" : "text-slate-500"}`} />
+          <TabIcon className={`w-5 h-5 transition-all duration-300 ${isActive ? "text-[#6F4E37] scale-110" : "text-slate-500"}`} />
         )}
       </div>
-      <span className={`text-[9px] leading-tight text-center tracking-tight px-1 transition-colors duration-200 ${isActive ? "text-slate-900 font-extrabold" : "text-slate-600 font-semibold"
+      <span className={`text-[9px] leading-tight text-center tracking-tight px-1 transition-colors duration-200 ${isActive ? "text-[#0F1A36] font-black" : "text-slate-600 font-semibold"
         }`}>
         {tab.name}
       </span>
@@ -214,7 +214,7 @@ function SubcategoryCard({ subcat, onClick }: { subcat: Category; onClick?: () =
       onClick={onClick}
       className="flex flex-col items-center text-center group"
     >
-      <div className="w-14 h-14 rounded-full bg-slate-50 border border-slate-100 hover:bg-slate-100/50 hover:border-slate-200 flex items-center justify-center shadow-sm relative overflow-hidden transition-all duration-200">
+      <div className="w-14 h-14 rounded-full bg-[#FAF5EF] border border-[#E5E4E2] hover:border-[#C5A880] flex items-center justify-center shadow-sm relative overflow-hidden transition-all duration-200">
         {subcat.image && !imageError ? (
           <img
             src={subcat.image}
@@ -223,7 +223,7 @@ function SubcategoryCard({ subcat, onClick }: { subcat: Category; onClick?: () =
             className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
         ) : (
-          <SubIcon className="w-5 h-5 text-slate-500 group-hover:text-blue-600 transition-colors" />
+          <SubIcon className="w-5 h-5 text-[#6F4E37] group-hover:text-[#C5A880] transition-colors" />
         )}
       </div>
       <span className="text-[9px] font-bold text-slate-700 mt-2 leading-tight line-clamp-2 px-1">
@@ -330,16 +330,16 @@ export function MobileCategories({ categories, products, isLoggedIn }: MobileCat
           background: transparent;
         }
         .sidebar-scrollbar::-webkit-scrollbar-thumb {
-          background: rgba(59, 130, 246, 0.35); /* blue-500 with opacity */
+          background: rgba(197, 168, 128, 0.45);
           border-radius: 9999px;
         }
         .sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
-          background: rgba(59, 130, 246, 0.6);
+          background: rgba(197, 168, 128, 0.75);
         }
         .sidebar-scrollbar {
           -ms-overflow-style: auto;
           scrollbar-width: thin;
-          scrollbar-color: rgba(59, 130, 246, 0.35) transparent;
+          scrollbar-color: rgba(197, 168, 128, 0.45) transparent;
           overscroll-behavior: contain;
         }
 
@@ -364,23 +364,23 @@ export function MobileCategories({ categories, products, isLoggedIn }: MobileCat
         }
       `}</style>
 
-      {/* 1. Header Bar */}
-      <div className="h-14 bg-white border-b border-slate-100 shadow-[0_2px_15px_rgba(0,0,0,0.04)] px-4 flex items-center justify-between shrink-0 select-none">
+      {/* 1. Light Frosted Winter Ice Header Bar */}
+      <div className="h-14 bg-gradient-to-r from-white/95 via-[#F4F9FF]/95 to-white/95 backdrop-blur-xl border-b border-sky-200/70 shadow-[0_4px_20px_rgba(15,26,54,0.06)] px-4 flex items-center justify-between shrink-0 select-none text-[#0F1A36]">
         <div className="flex items-center gap-3">
-          <Link href="/" className="p-1.5 rounded-xl hover:bg-slate-50 text-slate-700 hover:text-[#1d4ed8] transition-colors">
-            <ArrowLeft className="w-5 h-5 text-[#C5A880]" />
+          <Link href="/" className="w-9 h-9 rounded-full bg-sky-50 border border-sky-200/80 flex items-center justify-center text-[#0F1A36] hover:bg-sky-100/70 active:scale-90 transition-all">
+            <ArrowLeft className="w-4.5 h-4.5" />
           </Link>
-          <span className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">All Categories</span>
+          <span className="font-black text-[#0F1A36] text-xs uppercase tracking-[0.16em]">All Categories</span>
         </div>
 
         <div className="flex items-center gap-2">
-          <Link href="/?tab=search" className="p-2 rounded-xl hover:bg-slate-50 text-slate-700 hover:text-[#1d4ed8] transition-colors">
-            <Search className="w-5 h-5" />
+          <Link href="/?tab=search" className="w-9 h-9 rounded-full bg-sky-50/80 border border-sky-200/70 flex items-center justify-center text-slate-700 hover:text-[#0F1A36] active:scale-90 transition-all">
+            <Search className="w-[17px] h-[17px]" />
           </Link>
-          <Link href={isLoggedIn ? "/?tab=cart" : "/login"} className="p-2 rounded-xl hover:bg-slate-50 text-slate-700 hover:text-[#1d4ed8] transition-colors relative">
-            <ShoppingCart className="w-5 h-5 text-slate-600 hover:text-[#1d4ed8]" />
+          <Link href={isLoggedIn ? "/?tab=cart" : "/login"} className="w-9 h-9 rounded-full bg-gradient-to-br from-sky-50 to-white border border-sky-200/90 flex items-center justify-center text-[#0F1A36] active:scale-90 transition-all relative shadow-2xs">
+            <ShoppingCart className="w-[17px] h-[17px]" />
             {cartCount > 0 && (
-              <span className="absolute top-1 right-1 bg-rose-500 text-white text-[9px] font-black h-4.5 w-4.5 rounded-full flex items-center justify-center border border-white">
+              <span className="absolute -top-1 -right-1 bg-gradient-to-tr from-rose-600 to-rose-500 text-white text-[8.5px] font-black h-4 min-w-[16px] px-1 rounded-full flex items-center justify-center ring-2 ring-white">
                 {cartCount}
               </span>
             )}
@@ -394,7 +394,7 @@ export function MobileCategories({ categories, products, isLoggedIn }: MobileCat
         {/* Left Sidebar Menu */}
         <div
           ref={sidebarRef}
-          className="w-[100px] bg-slate-50 border-r border-slate-200/60 overflow-y-auto sidebar-scrollbar pt-2 pb-24 shrink-0 relative"
+          className="w-[100px] bg-[#FAF5EF]/60 border-r border-[#E5E4E2] overflow-y-auto sidebar-scrollbar pt-2 pb-32 shrink-0 relative"
         >
           <div className="space-y-1">
             {parentTabs.map((tab) => {
@@ -417,7 +417,7 @@ export function MobileCategories({ categories, products, isLoggedIn }: MobileCat
         {/* Right Content Panel */}
         <div
           ref={rightPanelRef}
-          className="flex-1 bg-white overflow-y-auto px-4 pt-4 pb-28 content-scrollbar"
+          className="flex-1 bg-white overflow-y-auto px-4 pt-4 pb-32 content-scrollbar"
         >
           <div key={activeParentTab} className="animate-category-fade space-y-6">
 
@@ -426,27 +426,27 @@ export function MobileCategories({ categories, products, isLoggedIn }: MobileCat
               <>
                 {/* Popular Store Section */}
                 <div>
-                  <h3 className="text-xs font-black text-slate-800 uppercase tracking-widest mb-3">Popular Store</h3>
+                  <h3 className="text-xs font-black text-[#6F4E37] uppercase tracking-widest mb-3">Curated Hubs</h3>
                   <div className="grid grid-cols-3 gap-2.5">
                     <Link href="/?sort=recent" className="flex flex-col items-center group">
-                      <div className="w-full aspect-square rounded-2xl bg-gradient-to-br from-orange-500 to-red-600 flex flex-col items-center justify-center text-white p-2.5 shadow-md shadow-orange-500/10 hover:scale-102 transition-transform duration-200">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-center leading-tight">GOAT<br />SALE</span>
+                      <div className="w-full aspect-square rounded-2xl bg-gradient-to-br from-[#0F1A36] via-[#1B2B5A] to-[#090F22] border border-[#C5A880]/50 flex flex-col items-center justify-center text-[#FFE7A3] p-2.5 shadow-md shadow-[#0F1A36]/20 hover:scale-102 transition-transform duration-200">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-center leading-tight">PRO<br />EDIT</span>
                       </div>
-                      <span className="text-[9px] text-slate-500 font-semibold mt-1.5 leading-none">Coming soon</span>
+                      <span className="text-[9px] text-[#8D7B68] font-semibold mt-1.5 leading-none">New drops</span>
                     </Link>
 
                     <Link href="/?category=laptops" className="flex flex-col items-center group">
-                      <div className="w-full aspect-square rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex flex-col items-center justify-center text-white p-2.5 shadow-md shadow-emerald-500/10 hover:scale-102 transition-transform duration-200">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-center leading-tight">BACK TO<br />CAMPUS</span>
+                      <div className="w-full aspect-square rounded-2xl bg-gradient-to-br from-[#064E3B] via-[#047857] to-[#065F46] border border-emerald-400/40 flex flex-col items-center justify-center text-white p-2.5 shadow-md shadow-emerald-900/15 hover:scale-102 transition-transform duration-200">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-center leading-tight">STUDIO<br />TECH</span>
                       </div>
-                      <span className="text-[9px] text-slate-500 font-semibold mt-1.5 leading-none">Sale is live</span>
+                      <span className="text-[9px] text-[#8D7B68] font-semibold mt-1.5 leading-none">Live deals</span>
                     </Link>
 
                     <Link href="/?category=wedding-fashion" className="flex flex-col items-center group">
-                      <div className="w-full aspect-square rounded-2xl bg-gradient-to-br from-pink-500 to-rose-600 flex flex-col items-center justify-center text-white p-2.5 shadow-md shadow-pink-500/10 hover:scale-102 transition-transform duration-200">
-                        <span className="text-[10px] font-black uppercase tracking-wider text-center leading-tight">GLAM UP<br />SALE</span>
+                      <div className="w-full aspect-square rounded-2xl bg-gradient-to-br from-[#6F4E37] via-[#8B6245] to-[#3C2A21] border border-[#C5A880]/50 flex flex-col items-center justify-center text-[#FAF5EF] p-2.5 shadow-md shadow-[#6F4E37]/20 hover:scale-102 transition-transform duration-200">
+                        <span className="text-[10px] font-black uppercase tracking-wider text-center leading-tight">ROYAL<br />COUTURE</span>
                       </div>
-                      <span className="text-[9px] text-slate-500 font-semibold mt-1.5 leading-none">Sale live!</span>
+                      <span className="text-[9px] text-[#8D7B68] font-semibold mt-1.5 leading-none">Trending</span>
                     </Link>
                   </div>
                 </div>
@@ -454,8 +454,8 @@ export function MobileCategories({ categories, products, isLoggedIn }: MobileCat
                 {/* New Launches Products Section */}
                 <div>
                   <div className="flex justify-between items-center mb-3">
-                    <h3 className="text-xs font-black text-slate-800 uppercase tracking-widest">New & Upcoming</h3>
-                    <Link href="/" className="text-xs text-blue-600 font-bold flex items-center gap-0.5">
+                    <h3 className="text-xs font-black text-[#6F4E37] uppercase tracking-widest">New & Upcoming</h3>
+                    <Link href="/" className="text-xs text-[#6F4E37] font-bold flex items-center gap-0.5 hover:text-[#C5A880]">
                       View All <ChevronRight className="w-3.5 h-3.5" />
                     </Link>
                   </div>
@@ -487,12 +487,12 @@ export function MobileCategories({ categories, products, isLoggedIn }: MobileCat
                     {/* View All Card */}
                     <Link
                       href="/"
-                      className="border border-dashed border-slate-300 rounded-2xl p-2.5 flex flex-col items-center justify-center text-center gap-2 hover:bg-slate-50 transition-all cursor-pointer"
+                      className="border border-dashed border-[#C5A880]/60 rounded-2xl p-2.5 flex flex-col items-center justify-center text-center gap-2 hover:bg-[#FAF5EF] transition-all cursor-pointer"
                     >
-                      <div className="h-10 w-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
+                      <div className="h-10 w-10 rounded-full bg-[#FAF5EF] border border-[#C5A880]/40 text-[#6F4E37] flex items-center justify-center">
                         <ArrowRight className="w-5 h-5" />
                       </div>
-                      <span className="text-[10px] font-bold text-slate-800">View All Listings</span>
+                      <span className="text-[10px] font-bold text-[#6F4E37]">View All Listings</span>
                     </Link>
                   </div>
                 </div>
@@ -580,7 +580,7 @@ export function MobileCategories({ categories, products, isLoggedIn }: MobileCat
                           </div>
                           <div className="flex items-center justify-between mt-1">
                             <p className="text-[10px] font-extrabold text-[#6F4E37]">₹{prod.priceDaily}/d</p>
-                            <span className="text-[8px] font-black uppercase text-blue-600 hover:text-blue-800 transition-colors">Rent</span>
+                            <span className="text-[8px] font-black uppercase text-[#0F1A36] bg-[#FAF5EF] border border-[#C5A880]/40 px-1.5 py-0.5 rounded">Rent</span>
                           </div>
                         </Link>
                       ))}

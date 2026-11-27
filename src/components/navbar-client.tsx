@@ -63,43 +63,41 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
       {/* Desktop/Mobile user controls container */}
       <div className="flex items-center">
         
-        {/* Mobile-only Icons (Fulfilling header space, with uniform gap) */}
-        <div className="flex md:hidden items-center gap-5 mr-1 select-none">
+        {/* Mobile-only Glass Jewel Action Pills */}
+        <div className="flex md:hidden items-center gap-2 mr-0.5 select-none">
           {/* Wishlist */}
           <Link 
             href={isLoggedIn ? "/?tab=wishlist" : "/login"} 
             prefetch={true}
-            className="text-white/90 hover:text-[#C5A880] transition-colors relative p-1 active:scale-95 duration-200 hover-heart"
+            className="w-9 h-9 rounded-full bg-white/[0.07] border border-[#C5A880]/25 hover:border-[#C5A880]/70 hover:bg-[#C5A880]/15 backdrop-blur-md flex items-center justify-center text-white/90 hover:text-[#FFE7A3] transition-all relative active:scale-90 duration-200 shadow-inner hover-heart"
             aria-label="Wishlist"
           >
-            <Heart className="w-5.5 h-5.5 text-white/90 hover:text-[#C5A880]" />
+            <Heart className="w-[17px] h-[17px]" />
           </Link>
           
           {/* Notifications */}
           <Link 
             href={isLoggedIn ? "/?tab=notifications" : "/login"} 
             prefetch={true}
-            className="text-white/90 hover:text-[#C5A880] transition-colors relative p-1 active:scale-95 duration-200 hover-bell"
+            className="w-9 h-9 rounded-full bg-white/[0.07] border border-[#C5A880]/25 hover:border-[#C5A880]/70 hover:bg-[#C5A880]/15 backdrop-blur-md flex items-center justify-center text-white/90 hover:text-[#FFE7A3] transition-all relative active:scale-90 duration-200 shadow-inner hover-bell"
             aria-label="Notifications"
           >
-            <Bell className="w-5.5 h-5.5 text-white/90 hover:text-[#C5A880]" />
+            <Bell className="w-[17px] h-[17px]" />
           </Link>
 
           {/* Cart Icon */}
           <Link 
             href={isLoggedIn ? "/?tab=cart" : "/login"} 
             prefetch={true}
-            className="text-white/90 hover:text-[#C5A880] transition-colors relative p-1 active:scale-95 duration-200 hover-cart"
+            className="w-9 h-9 rounded-full bg-gradient-to-br from-[#C5A880]/25 to-white/[0.05] border border-[#C5A880]/45 hover:border-[#FFE7A3] backdrop-blur-md flex items-center justify-center text-[#FFE7A3] transition-all relative active:scale-90 duration-200 shadow-[0_2px_10px_rgba(197,168,128,0.2)] hover-cart"
             aria-label="Cart"
           >
-            <div className="relative">
-              <ShoppingCart className="w-5.5 h-5.5 text-white/90 hover:text-[#C5A880]" />
-              {cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-rose-500 text-white rounded-full text-[8px] font-black h-3.5 w-3.5 flex items-center justify-center border border-white">
-                  {cartCount}
-                </span>
-              )}
-            </div>
+            <ShoppingCart className="w-[17px] h-[17px]" />
+            {cartCount > 0 && (
+              <span className="absolute -top-1 -right-1 bg-gradient-to-tr from-rose-600 to-amber-500 text-white rounded-full text-[8.5px] font-black h-4 min-w-[16px] px-1 flex items-center justify-center ring-2 ring-[#0F1A36] animate-badge-breath">
+                {cartCount}
+              </span>
+            )}
           </Link>
         </div>
 

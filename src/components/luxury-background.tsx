@@ -33,11 +33,11 @@ export function LuxuryBackground() {
         }}
       />
 
-      {/* Orb 2: Pale Lavender Bloom (Top Right) */}
+      {/* Orb 2: Winter Frost & Glacial Mist Bloom (Top Right) */}
       <div 
         className="absolute top-12 -right-28 w-[640px] h-[640px] rounded-full animate-float-orb-2"
         style={{
-          background: "radial-gradient(circle, rgba(230, 224, 240, 0.75) 0%, rgba(230, 224, 240, 0) 70%)",
+          background: "radial-gradient(circle, rgba(186, 230, 253, 0.42) 0%, rgba(224, 242, 254, 0.25) 45%, rgba(230, 224, 240, 0) 70%)",
           filter: "blur(100px)",
           willChange: "transform"
         }}

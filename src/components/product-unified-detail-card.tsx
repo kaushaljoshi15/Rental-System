@@ -369,37 +369,37 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
         {/* Date Selector Popover */}
         <Popover>
           <PopoverTrigger asChild>
-            <Button
-              variant="outline"
-              className="w-full h-auto p-0 border-0 hover:bg-transparent shadow-none block"
+            <button
+              type="button"
+              className="w-full block text-left p-0 border-0 bg-transparent shadow-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A880]/50 rounded-xl"
             >
               <span className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
                 {/* Pick-Up Box */}
-                <span className="p-3 border border-slate-200 rounded-xl bg-slate-50/70 hover:bg-white text-left shadow-2xs hover:border-[#C5A880] hover:ring-1 hover:ring-[#C5A880]/30 transition-all group cursor-pointer block">
-                  <span className="block text-[10px] text-slate-500 uppercase font-bold tracking-wider mb-1">
+                <span className="p-3 border border-slate-200 rounded-xl bg-slate-50/70 hover:bg-white text-left shadow-2xs hover:border-[#C5A880] hover:ring-1 hover:ring-[#C5A880]/30 transition-all group cursor-pointer block min-w-0">
+                  <span className="block text-[10px] text-slate-500 font-bold tracking-tight whitespace-nowrap mb-1">
                     Pick-up Date
                   </span>
                   <span className="font-semibold text-slate-900 flex items-center gap-2 text-sm">
                     <CalendarIcon className="w-4 h-4 text-[#C5A880] group-hover:scale-110 transition-transform shrink-0" />
-                    <span>{date?.from ? format(date.from, "MMM dd, yyyy") : "Select Date"}</span>
+                    <span className="truncate">{date?.from ? format(date.from, "MMM dd, yyyy") : "Select Date"}</span>
                   </span>
                 </span>
 
                 {/* Return Box */}
-                <span className="p-3 border border-slate-200 rounded-xl bg-slate-50/70 hover:bg-white text-left shadow-2xs hover:border-[#C5A880] hover:ring-1 hover:ring-[#C5A880]/30 transition-all group cursor-pointer relative block">
-                  <span className="block text-[10px] text-slate-500 uppercase font-bold tracking-wider mb-1">
+                <span className="p-3 border border-slate-200 rounded-xl bg-slate-50/70 hover:bg-white text-left shadow-2xs hover:border-[#C5A880] hover:ring-1 hover:ring-[#C5A880]/30 transition-all group cursor-pointer relative block min-w-0">
+                  <span className="block text-[10px] text-slate-500 font-bold tracking-tight whitespace-nowrap mb-1">
                     Return Date
                   </span>
                   <span className="font-semibold text-slate-900 flex items-center gap-2 text-sm">
                     <CalendarIcon className="w-4 h-4 text-emerald-600 group-hover:scale-110 transition-transform shrink-0" />
-                    <span>{date?.to ? format(date.to, "MMM dd, yyyy") : "Select Date"}</span>
+                    <span className="truncate">{date?.to ? format(date.to, "MMM dd, yyyy") : "Select Date"}</span>
                   </span>
                   <span className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity">
                     <Edit2 className="w-3 h-3 text-slate-400" />
                   </span>
                 </span>
               </span>
-            </Button>
+            </button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="end">
             <Calendar

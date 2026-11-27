@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useState, useMemo } from "react"
+import React, { useState, useMemo, useEffect } from "react"
+import { createPortal } from "react-dom"
 import Image from "next/image"
 import { WishlistButton } from "@/components/wishlist-button"
 import {
@@ -36,6 +37,12 @@ export function ProductImageGallery({
   galleryImages = [],
   isWishlisted
 }: ProductImageGalleryProps) {
+  const [mounted, setMounted] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
   // Build a distinct 4-6 image gallery accurately matched to product and category
   const allImages = useMemo(() => {
     const list: string[] = []
@@ -147,6 +154,35 @@ export function ProductImageGallery({
   const [activeIndex, setActiveIndex] = useState(0)
   const [viewMode, setViewMode] = useState<"featured" | "grid">("featured")
   const [zoomIndex, setZoomIndex] = useState<number | null>(null)
+
+  // Lock body scroll when fullscreen lightbox is open
+  useEffect(() => {
+    if (zoomIndex !== null) {
+      const originalOverflow = document.body.style.overflow
+      document.body.style.overflow = "hidden"
+      return () => {
+        document.body.style.overflow = originalOverflow
+      }
+    }
+  }, [zoomIndex])
+
+  // Support Escape and Left/Right keyboard navigation in lightbox
+  useEffect(() => {
+    if (zoomIndex === null) return
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setZoomIndex(null)
+      } else if (e.key === "ArrowLeft") {
+        setZoomIndex((prev) => (prev === 0 ? allImages.length - 1 : (prev ?? 0) - 1))
+      } else if (e.key === "ArrowRight") {
+        setZoomIndex((prev) => (prev === allImages.length - 1 ? 0 : (prev ?? 0) + 1))
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [zoomIndex, allImages.length])
 
   const handlePrev = (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -373,64 +409,117 @@ export function ProductImageGallery({
       </div>
 
       {/* ========================================================= */}
-      {/* 5. FULLSCREEN HIGH-RES LIGHTBOX MODAL                     */}
+      {/* 5. FULLSCREEN PORTAL LIGHTBOX (Covers Entire Screen 100%) */}
       {/* ========================================================= */}
-      {zoomIndex !== null && (
-        <div
-          className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 select-none"
-          onClick={() => setZoomIndex(null)}
-        >
-          <button
-            onClick={() => setZoomIndex(null)}
-            className="absolute top-5 right-5 p-2 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors cursor-pointer z-50"
-            aria-label="Close preview"
-          >
-            <X className="w-6 h-6" />
-          </button>
-
-          {allImages.length > 1 && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation()
-                setZoomIndex((prev) => (prev === 0 ? allImages.length - 1 : (prev ?? 0) - 1))
-              }}
-              className="absolute left-4 top-1/2 -translate-y-1/2 p-3 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors cursor-pointer z-50"
-              aria-label="Previous image"
-            >
-              <ChevronLeft className="w-6 h-6" />
-            </button>
-          )}
-
+      {mounted &&
+        zoomIndex !== null &&
+        createPortal(
           <div
-            className="relative max-w-4xl max-h-[85vh] w-full h-[75vh] flex items-center justify-center"
-            onClick={(e) => e.stopPropagation()}
+            className="fixed inset-0 z-[999999] bg-black/95 backdrop-blur-2xl flex flex-col items-center justify-between p-4 sm:p-6 select-none animate-in fade-in duration-200"
+            onClick={() => setZoomIndex(null)}
           >
-            <Image
-              src={allImages[zoomIndex]}
-              alt={`${productName} view ${zoomIndex + 1}`}
-              fill
-              className="object-contain"
-            />
-          </div>
-
-          {allImages.length > 1 && (
-            <button
-              onClick={(e) => {
-                e.stopPropagation()
-                setZoomIndex((prev) => (prev === allImages.length - 1 ? 0 : (prev ?? 0) + 1))
-              }}
-              className="absolute right-4 top-1/2 -translate-y-1/2 p-3 rounded-full bg-white/20 hover:bg-white/30 text-white transition-colors cursor-pointer z-50"
-              aria-label="Next image"
+            {/* Top Bar with Product Title & Close Button */}
+            <div
+              className="w-full max-w-6xl flex items-center justify-between text-white pb-3 border-b border-white/10 shrink-0"
+              onClick={(e) => e.stopPropagation()}
             >
-              <ChevronRight className="w-6 h-6" />
-            </button>
-          )}
+              <div>
+                <span className="text-[10px] text-[#C5A880] uppercase tracking-wider font-bold">
+                  {categoryName} • Photo {zoomIndex + 1} of {allImages.length}
+                </span>
+                <h3 className="text-sm sm:text-base font-bold text-white truncate max-w-[280px] sm:max-w-md">
+                  {productName}
+                </h3>
+              </div>
 
-          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 bg-black/60 px-4 py-1.5 rounded-full text-white text-xs font-mono font-bold">
-            {zoomIndex + 1} / {allImages.length}
-          </div>
-        </div>
-      )}
+              <div className="flex items-center gap-3">
+                <span className="bg-white/10 px-3 py-1 rounded-full text-xs font-mono text-white/80">
+                  {zoomIndex + 1} / {allImages.length}
+                </span>
+                <button
+                  onClick={() => setZoomIndex(null)}
+                  className="h-10 w-10 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
+                  aria-label="Close fullscreen view"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Central Stage with Large High-Res Image & Left/Right Arrows */}
+            <div
+              className="relative w-full max-w-5xl flex-grow flex items-center justify-center my-2"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {allImages.length > 1 && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setZoomIndex((prev) => (prev === 0 ? allImages.length - 1 : (prev ?? 0) - 1))
+                  }}
+                  className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-black/60 hover:bg-black/90 border border-white/20 text-white flex items-center justify-center transition-all cursor-pointer z-20 shadow-xl hover:scale-110 active:scale-95"
+                  aria-label="Previous photo"
+                >
+                  <ChevronLeft className="w-6 h-6" />
+                </button>
+              )}
+
+              <div className="relative w-full h-[65vh] sm:h-[72vh] flex items-center justify-center">
+                <Image
+                  src={allImages[zoomIndex]}
+                  alt={`${productName} view ${zoomIndex + 1}`}
+                  fill
+                  priority
+                  sizes="100vw"
+                  className="object-contain drop-shadow-2xl"
+                />
+              </div>
+
+              {allImages.length > 1 && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    setZoomIndex((prev) => (prev === allImages.length - 1 ? 0 : (prev ?? 0) + 1))
+                  }}
+                  className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 h-12 w-12 rounded-full bg-black/60 hover:bg-black/90 border border-white/20 text-white flex items-center justify-center transition-all cursor-pointer z-20 shadow-xl hover:scale-110 active:scale-95"
+                  aria-label="Next photo"
+                >
+                  <ChevronRight className="w-6 h-6" />
+                </button>
+              )}
+            </div>
+
+            {/* Bottom Interactive Thumbnail Strip in Lightbox */}
+            <div
+              className="w-full max-w-2xl flex items-center justify-center gap-2 sm:gap-3 shrink-0 pt-2 border-t border-white/10"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {allImages.map((img, idx) => {
+                const isSelected = idx === zoomIndex
+                return (
+                  <button
+                    key={idx}
+                    onClick={() => setZoomIndex(idx)}
+                    className={`h-14 w-14 sm:h-16 sm:w-16 rounded-xl overflow-hidden relative border-2 transition-all cursor-pointer ${
+                      isSelected
+                        ? "border-[#C5A880] ring-2 ring-[#C5A880]/50 scale-105"
+                        : "border-white/20 opacity-50 hover:opacity-100"
+                    }`}
+                  >
+                    <Image
+                      src={img}
+                      alt={`Angle ${idx + 1}`}
+                      fill
+                      sizes="64px"
+                      className="object-cover"
+                    />
+                  </button>
+                )
+              })}
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   )
 }

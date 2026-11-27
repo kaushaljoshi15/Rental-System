@@ -416,12 +416,12 @@ export function CategoryBar() {
                 }}
                 className="flex flex-col items-center group/item cursor-pointer text-center shrink-0 min-w-[75px] sm:min-w-[85px] py-1 transition-transform active:scale-95 duration-150 focus:outline-none focus-visible:outline-none"
               >
-                {/* Icon Box - Collapses smoothly when scrolled */}
+                {/* Icon Box - Sculpted Luxury Tile with Golden Aura on Active */}
                 <div 
-                  className={`rounded-2xl flex items-center justify-center transition-all duration-300 ease-out ${
+                  className={`rounded-2xl flex items-center justify-center transition-all duration-300 ease-out relative overflow-hidden ${
                     active
-                      ? "bg-[#C5A880] border border-[#C5A880] text-[#0F1A36] shadow-[0_2px_10px_rgba(197,168,128,0.3)] scale-105"
-                      : "bg-white/10 border border-white/15 text-white/80 group-hover/item:bg-[#C5A880]/20 group-hover/item:border-[#C5A880]/60 group-hover/item:text-[#C5A880] group-hover/item:shadow-[0_2px_8px_rgba(197,168,128,0.15)] group-hover/item:scale-105"
+                      ? "bg-gradient-to-br from-[#FFF3CC] via-[#C5A880] to-[#9B7A4B] border border-[#FFE7A3] text-[#0F1A36] shadow-[0_4px_18px_rgba(197,168,128,0.45)] scale-105"
+                      : "bg-white/[0.08] border border-white/15 text-white/80 backdrop-blur-sm group-hover/item:bg-[#C5A880]/20 group-hover/item:border-[#C5A880]/60 group-hover/item:text-[#FFE7A3] group-hover/item:shadow-[0_4px_14px_rgba(197,168,128,0.2)] group-hover/item:scale-105"
                   } ${
                     isScrolled 
                       ? "w-0 h-0 opacity-0 overflow-hidden mb-0 scale-75 select-none pointer-events-none" 

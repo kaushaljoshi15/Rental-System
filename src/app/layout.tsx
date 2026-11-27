@@ -118,7 +118,7 @@ export default async function RootLayout({
           <Suspense fallback={null}>
             <PageSpeedOptimizer />
           </Suspense>
-          <div className="pb-24 md:pb-0 min-h-screen flex flex-col">
+          <div className="pb-28 md:pb-0 min-h-screen flex flex-col">
             <PageTransition>
               {children}
             </PageTransition>
@@ -126,7 +126,9 @@ export default async function RootLayout({
           <Suspense fallback={null}>
             <SupportBot />
           </Suspense>
-          <BottomNav isLoggedIn={isLoggedIn} />
+          <Suspense fallback={null}>
+            <BottomNav isLoggedIn={isLoggedIn} />
+          </Suspense>
         </Providers>
       </body>
     </html>

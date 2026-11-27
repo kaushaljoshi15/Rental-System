@@ -89,43 +89,43 @@ export function RentButton({ productId, price, stock }: RentButtonProps) {
         {/* Date Selection */}
         <Popover>
           <PopoverTrigger asChild>
-            <Button 
-              variant="outline" 
-              className="w-full h-auto p-0 border-0 hover:bg-transparent shadow-none block"
+            <button
+              type="button"
+              className="w-full block text-left p-0 border-0 bg-transparent shadow-none cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C5A880]/50 rounded-lg"
             >
-              <span className="grid grid-cols-2 gap-2 w-full">
+              <span className="grid grid-cols-2 gap-1.5 w-full">
                 {/* Pick-Up Box */}
-                <span className="p-2 border rounded-lg bg-white text-left shadow-sm hover:border-[#C5A880] hover:ring-1 hover:ring-[#C5A880]/30 transition-all group cursor-pointer relative block w-full">
-                  <span className="block text-[10px] text-slate-500 uppercase font-bold tracking-wider mb-1">
+                <span className="px-1.5 sm:px-2 py-1.5 border border-[#E5E4E2] rounded-lg bg-white text-left shadow-2xs hover:border-[#C5A880] hover:ring-1 hover:ring-[#C5A880]/30 transition-all group relative block w-full min-w-0">
+                  <span className="block text-[8.5px] lg:text-[9px] text-[#8D7B68] font-bold tracking-tight whitespace-nowrap leading-tight mb-1">
                     Pick-up Date
                   </span>
-                  <span className="font-semibold text-slate-900 flex items-center gap-1.5 text-xs">
-                    <CalendarIcon className="w-3 sm:h-3 text-[#C5A880] group-hover:scale-110 transition-transform shrink-0" />
-                    <span className="truncate">
+                  <span className="font-semibold text-[#0F1A36] flex items-center gap-1 text-[11px] leading-none">
+                    <CalendarIcon className="w-3 h-3 text-[#C5A880] group-hover:scale-110 transition-transform shrink-0" />
+                    <span className="whitespace-nowrap truncate">
                       {date?.from ? format(date.from, "MMM dd") : "Select"}
                     </span>
                   </span>
                 </span>
 
                 {/* Return Box */}
-                <span className="p-2 border rounded-lg bg-white text-left shadow-sm hover:border-[#C5A880] hover:ring-1 hover:ring-[#C5A880]/30 transition-all group cursor-pointer relative block w-full">
-                  <span className="block text-[10px] text-slate-500 uppercase font-bold tracking-wider mb-1">
+                <span className="px-1.5 sm:px-2 py-1.5 border border-[#E5E4E2] rounded-lg bg-white text-left shadow-2xs hover:border-[#C5A880] hover:ring-1 hover:ring-[#C5A880]/30 transition-all group relative block w-full min-w-0">
+                  <span className="block text-[8.5px] lg:text-[9px] text-[#8D7B68] font-bold tracking-tight whitespace-nowrap leading-tight mb-1">
                     Return Date
                   </span>
-                  <span className="font-semibold text-slate-900 flex items-center gap-1.5 text-xs">
-                    <CalendarIcon className="w-3 sm:h-3 text-emerald-600 group-hover:scale-110 transition-transform shrink-0" />
-                    <span className="truncate">
+                  <span className="font-semibold text-[#0F1A36] flex items-center gap-1 text-[11px] leading-none">
+                    <CalendarIcon className="w-3 h-3 text-emerald-600 group-hover:scale-110 transition-transform shrink-0" />
+                    <span className="whitespace-nowrap truncate">
                       {date?.to ? format(date.to, "MMM dd") : "Select"}
                     </span>
                   </span>
                   
                   {/* Edit Badge */}
-                  <span className="absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <Edit2 className="w-3 h-3 text-slate-400" />
+                  <span className="hidden xl:block absolute top-1.5 right-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <Edit2 className="w-2.5 h-2.5 text-slate-400" />
                   </span>
                 </span>
               </span>
-            </Button>
+            </button>
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="end">
             <Calendar

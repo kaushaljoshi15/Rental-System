@@ -80,6 +80,7 @@ import { TopSelectionRow } from "@/components/top-selection-row"
 import { SpotlightRow } from "@/components/spotlight-row"
 import { FeaturedBrandsRow } from "@/components/featured-brands-row"
 import { PremiumPartnersRow } from "@/components/premium-partners-row"
+import { WinterSpecialSections } from "@/components/winter-special-section"
 import { SettingsForm } from "@/components/customer/settings-form"
 import { AVATAR_PRESETS } from "@/lib/avatars"
 import { AddressForm } from "@/components/address-form"
@@ -351,20 +352,20 @@ export default async function HomePage({
         <Navbar />
       )}
 
-      {/* Reusable Mobile Header with Return/Back Option */}
+      {/* Reusable Mobile Header with Light Frosted Winter Return Navigation */}
       {activeTab && activeTab !== "categories" && (
-        <div className="md:hidden bg-white/95 backdrop-blur-md border-b border-slate-100 h-14 flex items-center px-4 sticky top-0 z-40 select-none shadow-[0_2px_15px_rgba(0,0,0,0.02)]">
+        <div className="md:hidden bg-gradient-to-r from-white/95 via-[#F4F9FF]/95 to-white/95 backdrop-blur-xl border-b border-sky-200/70 h-14 flex items-center px-4 sticky top-0 z-40 select-none shadow-[0_4px_20px_rgba(15,26,54,0.06)]">
           <Link
             href={
               ["account", "cart"].includes(activeTab)
                 ? "/"
                 : "/?tab=account"
             }
-            className="h-9 w-9 rounded-xl flex items-center justify-center text-slate-700 hover:text-[#1d4ed8] hover:bg-slate-50 transition-colors"
+            className="h-9 w-9 rounded-full bg-sky-50 border border-sky-200/80 flex items-center justify-center text-[#0F1A36] hover:bg-sky-100/70 active:scale-90 transition-all"
           >
-            <ArrowLeft className="w-5 h-5 text-[#C5A880]" />
+            <ArrowLeft className="w-4.5 h-4.5 text-[#0F1A36]" />
           </Link>
-          <span className="ml-2.5 font-extrabold text-slate-800 text-xs uppercase tracking-wider">
+          <span className="ml-3 font-black text-[#0F1A36] text-xs uppercase tracking-[0.16em]">
             {activeTab === "cart"
               ? "My Cart"
               : activeTab === "account"
@@ -492,7 +493,7 @@ export default async function HomePage({
                       headline: "Herman Miller Aeron Ergonomic Classic", 
                       subtitle: "PostureFit SL Back Support • Pellicle Mesh", 
                       offer: "From ₹449/day", 
-                      image: "https://images.unsplash.com/photo-1580481072645-022f9a6dbf27?auto=format&fit=crop&q=80&w=800" 
+                      image: "https://images.unsplash.com/photo-1505797149-43b0069ec26b?auto=format&fit=crop&q=80&w=800" 
                     },
                   ]}
                 />
@@ -557,12 +558,15 @@ export default async function HomePage({
                   ]}
                 />
 
+                {/* Winter Special Curated Collections */}
+                <WinterSpecialSections products={catalogProducts} />
+
                 {/* Row 5: Suggested For You */}
                 <div className="space-y-4">
                   <div className="flex justify-between items-center">
-                    <h2 className="text-lg font-black text-[#6F4E37] uppercase tracking-tight">Suggested For You</h2>
-                    <div className="bg-white hover:bg-[#FAF5EF] border border-[#E5E4E2] p-2 rounded-full cursor-pointer transition-colors select-none">
-                      <ChevronRight className="w-4 h-4 text-[#6F4E37]" />
+                    <h2 className="text-lg font-black text-[#0F1A36] tracking-tight">Suggested For You</h2>
+                    <div className="bg-white/95 hover:bg-sky-50 border border-sky-200/80 p-2 rounded-full cursor-pointer transition-colors select-none">
+                      <ChevronRight className="w-4 h-4 text-[#0F1A36]" />
                     </div>
                   </div>
                   <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
@@ -570,8 +574,8 @@ export default async function HomePage({
                       const { rating } = getSimulatedRating(product.id)
                       const { mrp } = getSimulatedMRP(product.priceDaily)
                       return (
-                        <Link href={`/products/${product.id}`} key={idx} className="flex-shrink-0 w-48 bg-white border border-[#E5E4E2] rounded-2xl overflow-hidden p-2.5 shadow-xs flex flex-col justify-between h-72 hover:border-[#C5A880]/60 hover:shadow-md transition-all">
-                          <div className="aspect-square bg-[#FAF5EF] rounded-xl overflow-hidden relative shrink-0">
+                        <Link href={`/products/${product.id}`} key={idx} className="flex-shrink-0 w-48 bg-white/95 border border-sky-200/75 rounded-2xl overflow-hidden p-2.5 shadow-2xs flex flex-col justify-between h-72 hover:border-sky-400 hover:shadow-[0_10px_24px_rgba(14,116,144,0.1)] transition-all">
+                          <div className="aspect-square bg-[#F4F9FF] rounded-xl overflow-hidden relative shrink-0">
                             <Image 
                               src={product.image || ''} 
                               alt={product.name} 
@@ -584,13 +588,13 @@ export default async function HomePage({
                             </span>
                           </div>
                           <div className="pt-2.5 flex flex-col justify-between flex-grow">
-                            <h4 className="text-xs font-black text-[#6F4E37] line-clamp-2 tracking-wide leading-tight min-h-[32px]">{product.name}</h4>
+                            <h4 className="text-xs font-bold text-[#0F1A36] line-clamp-2 overflow-hidden tracking-wide leading-[16px] h-[32px]">{product.name}</h4>
                             <div className="mt-2 space-y-0.5 font-mono">
                               <div className="flex items-baseline gap-1">
                                 <span className="text-xs text-[#8D7B68] line-through">₹{mrp}</span>
-                                <span className="text-sm font-black text-[#6F4E37]">₹{product.priceDaily.toLocaleString()}</span>
+                                <span className="text-sm font-black text-[#0F1A36]">₹{product.priceDaily.toLocaleString()}</span>
                               </div>
-                              <p className="text-[9.5px] font-bold text-[#C5A880]">with Coupon + more</p>
+                              <p className="text-[9.5px] font-bold text-[#0284C7]">Winter Offer + Coupon</p>
                             </div>
                           </div>
                         </Link>
@@ -601,9 +605,9 @@ export default async function HomePage({
 
                 {/* Row 6: Great Finds For You */}
                 <div className="space-y-4">
-                  <div>
-                    <h3 className="text-lg font-black text-[#6F4E37] uppercase tracking-tight">Great finds for you</h3>
-                    <p className="text-[#8D7B68] text-[9px] font-extrabold uppercase tracking-wide mt-0.5">Sponsored</p>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h3 className="text-lg font-black text-[#0F1A36] tracking-tight">Great finds for you</h3>
+                    <span className="text-[#8D7B68] text-[9px] font-bold uppercase tracking-wide">Featured</span>
                   </div>
                   <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
                     {catalogProducts.slice(6, 12).map((product, idx) => {
@@ -611,8 +615,8 @@ export default async function HomePage({
                       const { mrp } = getSimulatedMRP(product.priceDaily)
                       const bankOfferPrice = Math.round(product.priceDaily * 0.9)
                       return (
-                        <Link href={`/products/${product.id}`} key={idx} className="flex-shrink-0 w-48 bg-white border border-[#E5E4E2] rounded-2xl overflow-hidden p-2.5 shadow-xs flex flex-col justify-between h-72 hover:border-[#C5A880]/60 hover:shadow-md transition-all">
-                          <div className="aspect-square bg-[#FAF5EF] rounded-xl overflow-hidden relative shrink-0">
+                        <Link href={`/products/${product.id}`} key={idx} className="flex-shrink-0 w-48 bg-white/95 border border-sky-200/75 rounded-2xl overflow-hidden p-2.5 shadow-2xs flex flex-col justify-between h-72 hover:border-sky-400 hover:shadow-[0_10px_24px_rgba(14,116,144,0.1)] transition-all">
+                          <div className="aspect-square bg-[#F4F9FF] rounded-xl overflow-hidden relative shrink-0">
                             <Image 
                               src={product.image || ''} 
                               alt={product.name} 
@@ -625,13 +629,13 @@ export default async function HomePage({
                             </span>
                           </div>
                           <div className="pt-2.5 flex flex-col justify-between flex-grow">
-                            <h4 className="text-xs font-black text-[#6F4E37] line-clamp-2 tracking-wide leading-tight min-h-[32px]">{product.name}</h4>
+                            <h4 className="text-xs font-bold text-[#0F1A36] line-clamp-2 overflow-hidden tracking-wide leading-[16px] h-[32px]">{product.name}</h4>
                             <div className="mt-2 space-y-0.5 font-mono">
                               <div className="flex items-baseline gap-1">
                                 <span className="text-xs text-[#8D7B68] line-through">₹{mrp}</span>
-                                <span className="text-sm font-black text-[#6F4E37]">₹{product.priceDaily.toLocaleString()}</span>
+                                <span className="text-sm font-black text-[#0F1A36]">₹{product.priceDaily.toLocaleString()}</span>
                               </div>
-                              <p className="text-[9.5px] font-bold text-[#8D7B68]">₹{bankOfferPrice.toLocaleString()} with Bank offer</p>
+                              <p className="text-[9.5px] font-bold text-slate-600">₹{bankOfferPrice.toLocaleString()} with Bank offer</p>
                             </div>
                           </div>
                         </Link>

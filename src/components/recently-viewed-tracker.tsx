@@ -1,23 +1,40 @@
 'use client'
 
 import { useEffect } from "react"
+import { UserActivity } from "@/lib/user-activity"
 
-export function RecentlyViewedTracker({ productId }: { productId: string }) {
+interface RecentlyViewedTrackerProps {
+  productId: string
+  productName?: string
+  image?: string | null
+  priceDaily?: number
+  categoryId?: string | null
+  categoryName?: string | null
+  categorySlug?: string | null
+}
+
+export function RecentlyViewedTracker({ 
+  productId,
+  productName = "",
+  image = null,
+  priceDaily = 0,
+  categoryId = null,
+  categoryName = null,
+  categorySlug = null
+}: RecentlyViewedTrackerProps) {
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("rentkart_recently_viewed")
-      let list: string[] = stored ? JSON.parse(stored) : []
-      
-      // Move current product to the top/front of the list
-      list = list.filter(id => id !== productId)
-      list.unshift(productId)
-      
-      // Keep a max of 12 items
-      localStorage.setItem("rentkart_recently_viewed", JSON.stringify(list.slice(0, 12)))
-    } catch (e) {
-      console.error("Failed to update recently viewed items:", e)
-    }
-  }, [productId])
+    if (!productId) return
+
+    UserActivity.recordProduct({
+      id: productId,
+      name: productName,
+      image,
+      priceDaily,
+      categoryId,
+      categoryName,
+      categorySlug
+    })
+  }, [productId, productName, image, priceDaily, categoryId, categoryName, categorySlug])
 
   return null
 }

@@ -9,6 +9,7 @@ import { Card, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { WishlistButton } from "@/components/wishlist-button"
 import { RentButton } from "@/components/rent-button"
+import { UserActivity } from "@/lib/user-activity"
 
 const PREMIUM_BOX_SHADOW = "0 1px 4px rgba(0,0,0,0.07)"
 
@@ -97,7 +98,9 @@ export function CatalogGridClient({ initialProducts, userWishlistProductIds, all
 
   // Sync inputs with URL parameter updates (if user reloads or navigates)
   useEffect(() => {
-    setActiveCategorySlug(searchParams.get("category") || "")
+    const currentCat = searchParams.get("category") || ""
+    setActiveCategorySlug(currentCat)
+    if (currentCat) UserActivity.recordCategoryVisit(currentCat)
     setActiveSort(searchParams.get("sort") || "")
     setActiveMinPrice(searchParams.get("minPrice") || "")
     setActiveMaxPrice(searchParams.get("maxPrice") || "")
@@ -585,10 +588,10 @@ export function CatalogGridClient({ initialProducts, userWishlistProductIds, all
                   </div>
 
                   {/* Content Info Body */}
-                  <CardHeader className="p-2.5 sm:p-4 pb-1 sm:pb-2 space-y-1.5 flex-grow flex flex-col justify-between">
-                    <div className="space-y-1">
+                  <CardHeader className="p-2.5 sm:p-3 pb-2 space-y-1 flex-grow flex flex-col justify-start">
+                    <div className="space-y-1.5">
                       <Link href={`/products/${product.id}`} className="block">
-                        <h4 className="text-[11px] sm:text-xs font-bold text-[#6F4E37] hover:text-[#C5A880] line-clamp-2 tracking-wide leading-tight min-h-[30px] sm:min-h-[34px]">
+                        <h4 className="text-[11px] sm:text-xs font-bold text-[#6F4E37] hover:text-[#C5A880] line-clamp-2 overflow-hidden tracking-wide leading-[15px] sm:leading-[17px] h-[30px] sm:h-[34px]">
                           {product.name}
                         </h4>
                         <span className="absolute inset-0 z-10 cursor-pointer" aria-hidden="true" />
@@ -603,7 +606,7 @@ export function CatalogGridClient({ initialProducts, userWishlistProductIds, all
                       </div>
 
                       {/* Rentkart Assured Badge (Capsule styling in Midnight Navy and Champagne Gold) */}
-                      <div className="flex items-center mt-1 select-none">
+                      <div className="flex items-center select-none">
                         <span className="bg-[#0F1A36] text-white text-[7.5px] font-black uppercase px-1.5 py-0.5 rounded-l flex items-center gap-0.5 shadow-xs">
                           <Check className="w-1.5 h-1.5 stroke-[4] text-[#C5A880]" /> Rentkart
                         </span>
@@ -612,14 +615,10 @@ export function CatalogGridClient({ initialProducts, userWishlistProductIds, all
                         </span>
                       </div>
                     </div>
-
-                    <p className="hidden sm:block text-[11px] text-[#8D7B68] leading-relaxed line-clamp-2 mt-2 select-text">
-                      {product.description || "Premium verified venue listed under platform safety parameters."}
-                    </p>
                   </CardHeader>
 
                   {/* Pricing & Booking Trigger */}
-                  <div className="p-2.5 sm:p-4 pt-1 sm:pt-2 border-t border-[#E5E4E2] bg-[#FAF5EF]/40 space-y-2 mt-auto">
+                  <div className="p-2.5 sm:p-3 pt-2 border-t border-[#E5E4E2] bg-[#FAF5EF]/40 space-y-2 mt-auto">
                     <div className="flex items-baseline gap-1 sm:gap-1.5 flex-wrap font-sans font-semibold">
                       <span className="text-xs sm:text-sm font-black text-[#6F4E37]">₹{(product.priceDaily || 0).toLocaleString()}</span>
                       <span className="text-[9px] text-[#8D7B68]">/day</span>
