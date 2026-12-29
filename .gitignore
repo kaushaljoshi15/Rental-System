@@ -12,6 +12,10 @@
 
 # testing
 /coverage
+/*.zip
+/.local-checks/
+/playwright-report/
+/test-results/
 
 # next.js
 /.next/
