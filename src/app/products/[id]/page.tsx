@@ -1,14 +1,14 @@
+import { displayPhotos } from "@/lib/merchandising"
+import { displayCatalog } from "@/lib/display-catalog"
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
 import type { Metadata } from "next"
-import { ArrowLeft } from "lucide-react"
-import Link from "next/link"
-import { Button } from "@/components/ui/button"
 import { notFound } from "next/navigation"
 import { unstable_cache } from "next/cache"
 import { Navbar } from "@/components/navbar"
 import { ProductImageGallery } from "@/components/product-image-gallery"
 import { ProductUnifiedDetailCard } from "@/components/product-unified-detail-card"
+import { PairedRentals } from "@/components/collections"
 import { SimilarProductsSection } from "@/components/similar-products-section"
 import { RecentlyViewedSection } from "@/components/recently-viewed-section"
 import { RecentlyViewedTracker } from "@/components/recently-viewed-tracker"
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const { id } = await params
   try {
     const product = await prisma.product.findUnique({
-      where: { id },
+      where: { id, isApproved: true, isRentable: true, OR: [{ vendorId: null }, { vendor: { isVerifiedVendor: true } }] },
       select: { name: true, description: true }
     })
 
@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
         canonical: `/products/${id}`,
       },
     }
-  } catch (error) {
+  } catch {
     return {
       title: "Product Details | RentKart",
     }
@@ -41,18 +41,19 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 // Cache individual product details for 60 seconds
 const getCachedProduct = unstable_cache(
   async (id: string) => {
-    return await prisma.product.findUnique({
-      where: { id },
+    const record = await prisma.product.findUnique({
+      where: { id, isApproved: true, isRentable: true, OR: [{ vendorId: null }, { vendor: { isVerifiedVendor: true } }] },
       include: {
         category: true,
-        vendor: true,
+        vendor: { select: { id: true, name: true, companyName: true } },
         reviews: {
-          include: { user: true },
+          include: { user: { select: { name: true, image: true } } },
           orderBy: { createdAt: "desc" },
-          take: 10
+          where: { isVerified: true }
         }
       }
     })
+    return record && { ...record, ...displayPhotos(record) }
   },
   ["product-detail-rich"],
   { revalidate: 60, tags: ["products"] }
@@ -62,12 +63,10 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   const { id } = await params
 
   const product = await getCachedProduct(id)
-
   if (!product) notFound()
 
   // Auth & Wishlist
   const session = await auth()
-  const userName = session?.user?.name || "Guest"
   let isWishlisted = false
   if (session?.user?.email) {
     const existing = await prisma.wishlistItem.findFirst({
@@ -79,47 +78,16 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
     isWishlisted = !!existing
   }
 
-  // 1. Fetch Similar Products in same category
-  let similarProducts = await prisma.product.findMany({
-    where: {
-      categoryId: product.categoryId,
-      id: { not: product.id },
-      isApproved: true,
-      isRentable: true
-    },
-    take: 10,
-    include: { category: true }
-  })
-
-  // If fewer than 4 similar products in same category, backfill with top catalog items
-  if (similarProducts.length < 4) {
-    const extra = await prisma.product.findMany({
-      where: {
-        id: { notIn: [product.id, ...similarProducts.map((p) => p.id)] },
-        isApproved: true,
-        isRentable: true
-      },
-      take: 8 - similarProducts.length,
-      include: { category: true }
-    })
-    similarProducts = [...similarProducts, ...extra]
-  }
-
-  // 2. Fetch catalog items for RecentlyViewedSection
-  const allProductsForSearch = await prisma.product.findMany({
-    where: { isApproved: true, isRentable: true },
-    select: {
-      id: true,
-      name: true,
-      image: true,
-      priceDaily: true,
-      category: { select: { name: true, slug: true } }
-    },
-    take: 30
-  })
+  const allProductsForSearch = (await displayCatalog()).filter(p => p.id !== product.id)
+  const similarProducts = allProductsForSearch.filter(p => p.categoryId && p.categoryId === product.categoryId && p.totalStock > 0)
+    .sort((a,b) => Math.abs(a.priceDaily - product.priceDaily) - Math.abs(b.priceDaily - product.priceDaily)).slice(0, 8)
+  const recent = allProductsForSearch.map(item => ({
+    id: item.id, name: item.name, image: item.image,
+    totalStock: item.totalStock, priceDaily: item.priceDaily
+  }))
 
   return (
-    <div className="min-h-screen bg-white flex flex-col font-sans">
+    <div className="storefront min-h-screen bg-white flex flex-col font-sans">
       <RecentlyViewedTracker 
         productId={product.id}
         productName={product.name}
@@ -148,7 +116,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
           {/* LEFT COLUMN: Gallery with all photos (5 cols, pinned) */}
-          <div className="lg:col-span-5 lg:sticky lg:top-24 lg:self-start">
+          <div className="lg:col-span-5 lg:sticky lg:top-28 lg:self-start">
             <ProductImageGallery
               productId={product.id}
               productName={product.name}
@@ -170,26 +138,9 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
 
         </div>
 
-        {/* ========================================================= */}
-        {/* TWO DEDICATED BIG-SCREEN CAROUSELS                         */}
-        {/* ========================================================= */}
-
-        {/* SECTION 1: Similar Products Carousel */}
-        <div className="pt-6">
-          <SimilarProductsSection
-            products={similarProducts}
-            categoryName={product.category?.name || "Equipment"}
-          />
-        </div>
-
-        {/* SECTION 2: Recently Viewed Products Carousel */}
-        <div className="pt-2">
-          <RecentlyViewedSection
-            allProducts={allProductsForSearch}
-            userName={userName}
-          />
-        </div>
-
+        <PairedRentals product={product} products={allProductsForSearch} />
+        <SimilarProductsSection products={similarProducts} categoryName={product.category?.name || "Equipment"} />
+        <RecentlyViewedSection allProducts={recent} />
       </main>
     </div>
   )

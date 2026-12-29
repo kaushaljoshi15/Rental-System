@@ -1,19 +1,7 @@
-import React from "react"
 import { Navbar } from "@/components/navbar"
 import { 
-  ShieldCheck, 
-  Sparkles, 
-  Clock, 
-  CheckCircle2, 
-  AlertTriangle, 
-  XCircle, 
-  RotateCcw, 
-  Smartphone, 
-  HeartHandshake,
-  Shirt,
-  Scissors,
-  Check
-} from "lucide-react"
+ShieldCheck, Sparkles, Clock, CheckCircle2, AlertTriangle, XCircle, RotateCcw, Smartphone, Shirt, Scissors, Check
+ } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -249,7 +237,7 @@ export default function RentalPolicyPage() {
               </li>
               <li className="flex items-start gap-2">
                 <Check className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
-                <span><strong>Warehouse Inspection:</strong> Detailed lighting check happens later at our warehouse so you don't wait at the door!</span>
+                <span><strong>Warehouse Inspection:</strong> Detailed lighting check happens later at our warehouse so you don&apos;t wait at the door!</span>
               </li>
             </ul>
           </section>

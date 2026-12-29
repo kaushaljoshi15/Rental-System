@@ -5,13 +5,12 @@ import { Toaster } from '@/components/ui/sonner'
 import { ThemeProvider } from 'next-themes'
 import { NotificationHandler } from '@/components/notification-handler'
 import { CustomerProvider } from '@/context/customer-context'
-import { Suspense } from 'react'
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
       <CustomerProvider>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+        <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
           {children}
           <Toaster />
           <NotificationHandler />

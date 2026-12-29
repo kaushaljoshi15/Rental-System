@@ -34,6 +34,7 @@ export function RecentlyViewedTracker({
       categoryName,
       categorySlug
     })
+    window.dispatchEvent(new Event("rentkart-view"))
   }, [productId, productName, image, priceDaily, categoryId, categoryName, categorySlug])
 
   return null

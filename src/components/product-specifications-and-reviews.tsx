@@ -2,21 +2,8 @@
 
 import React, { useState } from "react"
 import {
-  ChevronDown,
-  ChevronUp,
-  Star,
-  ShieldCheck,
-  ThumbsUp,
-  ThumbsDown,
-  Sparkles,
-  CheckCircle2,
-  Package,
-  Wrench,
-  Clock,
-  Layers,
-  ChevronRight,
-  ChevronLeft
-} from "lucide-react"
+ChevronDown, ChevronUp, Star, ThumbsUp, CheckCircle2, Package, Layers, ChevronRight, ChevronLeft
+ } from "lucide-react"
 
 interface ReviewUser {
   name: string | null

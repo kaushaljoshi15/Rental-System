@@ -1,13 +1,9 @@
+import { displayCatalog } from "@/lib/display-catalog"
 import { auth } from "@/auth"
 import { redirect } from "next/navigation"
 import { prisma, prismaRetry } from "@/lib/prisma"
 import Link from "next/link"
-import Image from "next/image"
 import { Logo } from "@/components/logo"
-import { LogoutLink } from "@/components/logout-button"
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
@@ -17,95 +13,20 @@ export const metadata: Metadata = {
 }
 
 import {
-  Search,
-  ShoppingCart,
-  User,
-  Star,
-  ShieldCheck,
-  Truck,
-  ChevronRight,
-  RotateCcw,
-  Sparkles,
-  Building,
-  Camera,
-  Mic,
-  Tv,
-  Eye,
-  Sliders,
-  Layers,
-  Heart,
-  Package,
-  CheckCircle2,
-  Clock,
-  FileText,
-  ShoppingBag,
-  Trash,
-  CreditCard,
-  MapPin,
-  Bell,
-  Ticket,
-  Gift,
-  Phone,
-  ArrowDownLeft,
-  ArrowUpRight,
-  ArrowLeft,
-  HelpCircle,
-  Megaphone,
-  Calendar as CalendarIcon,
-  Lock,
-  Info,
-  Download,
-  XCircle,
-  LogOut,
-  Tag,
-  Filter,
-  ImageOff,
-  Store,
-  Shirt,
-  Tent,
-  Laptop,
-  Gamepad,
-  Volume2,
-  Dumbbell,
-  Wrench,
-  Sofa
+  ChevronRight, Building, Camera, Sliders, Heart, ArrowLeft, Shirt, Tent, Laptop, Gamepad, Volume2, Dumbbell, Wrench, Sofa
 } from "lucide-react"
+import { MobileSupportButton } from "@/components/support-bot"
 import { Navbar } from "@/components/navbar"
-import { SearchBar } from "@/components/search-bar"
-import { Suspense } from "react"
-import { RentButton } from "@/components/rent-button"
-import { HeroCarousel } from "@/components/hero-carousel"
+import { displayPhotos, mixCatalog, selectPromotions } from "@/lib/merchandising"
+import { FeaturedRentals } from "@/components/featured-rentals"
 import { RecentlyViewedSection } from "@/components/recently-viewed-section"
-import { TopSelectionRow } from "@/components/top-selection-row"
-import { SpotlightRow } from "@/components/spotlight-row"
-import { FeaturedBrandsRow } from "@/components/featured-brands-row"
-import { PremiumPartnersRow } from "@/components/premium-partners-row"
-import { WinterSpecialSections } from "@/components/winter-special-section"
-import { SettingsForm } from "@/components/customer/settings-form"
-import { AVATAR_PRESETS } from "@/lib/avatars"
-import { AddressForm } from "@/components/address-form"
-import { CheckoutPanel } from "@/components/customer/checkout-panel"
-import { CartItem } from "@/components/customer/cart-item"
-import { CancelButton } from "@/components/customer/cancel-button"
-import { WishlistButton } from "@/components/wishlist-button"
-import { calculateHallRent } from "@/lib/pricing"
-import { format } from "date-fns"
-import { NotificationsTab } from "@/components/notifications-tab"
-import { seedDefaultNotificationsIfEmpty } from "@/actions/notifications"
-import { InvoicePrintButton } from "@/components/invoice-print-button"
-import { formatAddress } from "@/lib/utils"
+import { BudgetLinks, CatalogIntro, OccasionLinks, SeasonalCollections } from "@/components/collections"
+import { collectionById, inCollection, rentable } from "@/lib/collections"
+import { rentalDay } from "@/lib/pricing"
 import { unstable_cache } from "next/cache"
 import { searchHalls } from "@/actions/search"
-import { ScrollArea } from "@/components/ui/scroll-area"
-import { Input } from "@/components/ui/input"
-import { CatalogSortSelect } from "@/components/catalog-sort-select"
-import { EventPlanner } from "@/components/customer/event-planner"
-import { CartDatePicker } from "@/components/customer/cart-date-picker"
-import { CartAddressSelector } from "@/components/customer/cart-address-selector"
-import { GiftCardsManager, SavedCardsManager, SavedUpiManager } from "@/components/customer/payment-managers"
 import { RentalSimulator } from "@/components/rental-simulator"
 import { MobileCategories } from "@/components/mobile-categories"
-import { OrdersListClient } from "@/components/customer/orders-list-client"
 import { CatalogGridClient } from "@/components/catalog-grid-client"
 import { CustomerDashboardClient } from "@/components/customer/customer-dashboard-client"
 
@@ -114,6 +35,7 @@ import { CustomerDashboardClient } from "@/components/customer/customer-dashboar
 const getCachedCategories = unstable_cache(
   async () => {
     return await prismaRetry(() => prisma.category.findMany({
+      select: { id: true, name: true, slug: true },
       orderBy: { name: 'asc' }
     }));
   },
@@ -121,31 +43,22 @@ const getCachedCategories = unstable_cache(
   { revalidate: 60, tags: ["categories"] }
 );
 
-// Cache helper for vendors list
-const getCachedVendors = unstable_cache(
-  async () => {
-    return await prismaRetry(() => prisma.user.findMany({
-      where: { role: "VENDOR" },
-      select: { id: true, name: true, companyName: true }
-    }));
-  },
-  ["vendors-list"],
-  { revalidate: 300, tags: ["vendors"] }
-);
-
 // Cache helper for recent products
 const getCachedRecentProducts = unstable_cache(
   async () => {
     return await prismaRetry(() => prisma.product.findMany({
+      where: { isApproved: true, isRentable: true, OR: [{ vendorId: null }, { vendor: { isVerifiedVendor: true } }] },
+      orderBy: { createdAt: "desc" },
       take: 40,
       select: {
         id: true,
         name: true,
-        priceDaily: true,
-        image: true,
+        priceDaily: true, description: true, totalStock: true, securityDeposit: true,
+        vendor: { select: { id: true, name: true, companyName: true } },
+        image: true, gallery: true,
         category: {
           select: {
-            name: true,
+            id: true, name: true,
             slug: true
           }
         }
@@ -155,68 +68,6 @@ const getCachedRecentProducts = unstable_cache(
   ["recent-products-list"],
   { revalidate: 120, tags: ["products"] }
 );
-
-// Category grouping helper to classify catalog departments
-function getCategoryGroup(slug: string): string {
-  const s = slug.toLowerCase();
-  if (s.includes("lehenga") || s.includes("gown") || s.includes("sherwani") || s.includes("tuxedo") || s.includes("wedding-fashion")) {
-    return "👗 Clothes & Wedding";
-  }
-  if (
-    s.includes("camera") ||
-    s.includes("lens") ||
-    s.includes("drone") ||
-    s.includes("gimbal") ||
-    s.includes("microphone") ||
-    s.includes("mixer") ||
-    s.includes("speaker") ||
-    s.includes("headphone") ||
-    s.includes("audio") ||
-    s.includes("karaoke") ||
-    s.includes("laptop") ||
-    s.includes("tablet") ||
-    s.includes("monitor") ||
-    s.includes("vr-headset") ||
-    s.includes("gaming") ||
-    s.includes("projector") ||
-    s.includes("printer")
-  ) {
-    return "⚡ Electric Items & Tech";
-  }
-  if (
-    s.includes("chair") ||
-    s.includes("desk") ||
-    s.includes("table") ||
-    s.includes("sofa") ||
-    s.includes("bean-bag") ||
-    s.includes("bookshelf") ||
-    s.includes("lamp") ||
-    s.includes("event-infrastructure") ||
-    s.includes("generator")
-  ) {
-    return "🏛️ Event & Furniture";
-  }
-  if (
-    s.includes("tent") ||
-    s.includes("sleeping-bag") ||
-    s.includes("grill") ||
-    s.includes("canopy") ||
-    s.includes("cooler") ||
-    s.includes("fog-machine")
-  ) {
-    return "🏕️ Travel & Camping";
-  }
-  if (s.includes("medical")) {
-    return "🏥 Medical Care";
-  }
-  if (s.includes("fitness")) {
-    return "🏃 Fitness & Wellness";
-  }
-  if (s.includes("tool")) {
-    return "🔨 Heavy Tools & DIY";
-  }
-  return "📦 General Equipment";
-}
 
 function getCategoryIcon(slug: string) {
   const s = slug.toLowerCase()
@@ -234,7 +85,6 @@ function getCategoryIcon(slug: string) {
   return Sliders
 }
 
-const PREMIUM_BOX_SHADOW = '0 1px 4px rgba(0,0,0,0.07)'
 
 export default async function HomePage({
   searchParams
@@ -249,6 +99,7 @@ export default async function HomePage({
     maxPrice?: string;
     rating?: string;
     vendorId?: string;
+    collection?: string;
   }>
 }) {
   const session = await auth()
@@ -256,6 +107,7 @@ export default async function HomePage({
   // If logged in as VENDOR or ADMIN, redirect them immediately to their portals
   if (session?.user) {
     const role = (session.user as { role?: string }).role || "CUSTOMER"
+    if (role === "DRIVER") redirect("/driver/dashboard")
     if (role === "VENDOR") {
       redirect("/dashboard/vendor")
     } else if (role === "ADMIN") {
@@ -266,7 +118,7 @@ export default async function HomePage({
   const params = await searchParams || {}
   const activeTab = params.tab
   const isLoggedIn = !!session?.user
-  const userName = session?.user?.name || "Guest"
+  const collection = collectionById(params.collection)
 
   const categorySlug = params.category
   const searchQuery = params.query
@@ -276,74 +128,39 @@ export default async function HomePage({
   const rating = params.rating ? parseFloat(params.rating) : undefined
   const vendorId = params.vendorId
 
-  // Fetch Categories, vendors, and products base in parallel
-  const [allCategories, vendors, allProductsForSearch] = await Promise.all([
-    getCachedCategories(),
-    getCachedVendors(),
-    getCachedRecentProducts()
-  ]);
-
-  // Dynamic grouping logic
-  const groupedCategories: Record<string, typeof allCategories> = {};
-  allCategories.forEach((cat) => {
-    const group = getCategoryGroup(cat.slug);
-    if (!groupedCategories[group]) {
-      groupedCategories[group] = [];
-    }
-    groupedCategories[group].push(cat);
-  });
-
-  // Helper to build URL with preserved search parameters
-  const buildFilterUrl = (newParams: Record<string, string | null>) => {
-    const currentParams = new URLSearchParams();
-    if (categorySlug) currentParams.set('category', categorySlug);
-    if (searchQuery) currentParams.set('query', searchQuery);
-    if (sort) currentParams.set('sort', sort);
-    if (params?.minPrice) currentParams.set('minPrice', params.minPrice);
-    if (params?.maxPrice) currentParams.set('maxPrice', params.maxPrice);
-    if (params?.rating) currentParams.set('rating', params.rating);
-    if (vendorId) currentParams.set('vendorId', vendorId);
-
-    Object.entries(newParams).forEach(([key, val]) => {
-      if (val === null) {
-        currentParams.delete(key);
-      } else {
-        currentParams.set(key, val);
-      }
-    });
-
-    return `/?${currentParams.toString()}`;
-  };
-
-  const selectedCategory = allCategories.find(c => c.slug === categorySlug);
-
-  const searchResult = await searchHalls({
-    query: searchQuery,
-    categoryId: selectedCategory?.id,
-    minPrice,
-    maxPrice,
-    rating,
-    vendorId,
-    sort
-  });
-
-  const catalogProducts = searchResult.success && searchResult.data ? searchResult.data : [];
-
-  const getSimulatedRating = (id: string) => {
-    const charCodeSum = id.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0)
-    const rating = 4.0 + (charCodeSum % 10) * 0.1
-    const reviewsCount = 15 + (charCodeSum % 200)
-    return { rating: rating.toFixed(1), count: reviewsCount }
-  }
-
-  const getSimulatedMRP = (price: number) => {
-    const mrp = Math.round(price * 1.35)
-    const discount = Math.round(((mrp - price) / mrp) * 100)
-    return { mrp, discount }
-  }
+  if (activeTab && !isLoggedIn && activeTab !== "categories") redirect("/login")
+  const home = !activeTab && !collection && !categorySlug && !searchQuery && !vendorId && !params.minPrice && !params.maxPrice && !params.rating && !sort
+  const account = activeTab === "account" || activeTab === "wishlist"
+  const [allCategories, allProductsForSearch, index] = await Promise.all([
+    getCachedCategories(), activeTab && activeTab !== "categories" ? getCachedRecentProducts() : [],
+    (!home && (!activeTab || account || activeTab === "categories")) ? displayCatalog() : []
+  ])
+  const selectedCategory = allCategories.find(c => c.slug === categorySlug)
+  const searchResult = !activeTab && (!categorySlug || selectedCategory) ? await searchHalls({
+    query: searchQuery, categoryId: selectedCategory?.id, vendorId, sort,
+    minPrice: Number.isFinite(minPrice) ? minPrice : undefined,
+    maxPrice: Number.isFinite(maxPrice) ? maxPrice : undefined,
+    rating: Number.isFinite(rating) ? rating : undefined
+  }) : { success: true, data: [] }
+  const results = (searchResult.data ?? []).map(item => ({
+    id: item.id, name: item.name, totalStock: item.totalStock, priceDaily: item.priceDaily,
+    avgRating: item.avgRating, totalReviews: item.totalReviews, categoryId: item.categoryId,
+    category: item.category && { name: item.category.name, slug: item.category.slug },
+    ...displayPhotos(item)
+  }))
+  const matches = collection ? results.filter(p => inCollection(p, collection)) : results
+  const catalogProducts = home || (collection && !sort) ? mixCatalog(matches) : matches
+  const options = collection ? allCategories.filter(c => catalogProducts.some(p => p.categoryId === c.id)) : allCategories
+  const browsingCategory = categorySlug && selectedCategory && !collection && !searchQuery && !vendorId
+  const estimates = browsingCategory ? catalogProducts.filter(rentable).map(({ id, name, priceDaily }) => ({ id, name, priceDaily })) : []
+  const recent = (home ? catalogProducts : index).map(item => ({
+    id: item.id, name: item.name, image: item.image,
+    priceDaily: item.priceDaily, totalStock: item.totalStock,
+    category: item.category && { name: item.category.name, slug: item.category.slug }
+  }))
 
   return (
-    <div className="min-h-screen bg-transparent flex flex-col font-sans select-none text-[#6F4E37] overflow-x-clip relative">
+    <div className="storefront min-h-screen bg-background flex flex-col font-sans text-foreground overflow-x-clip relative">
       {activeTab ? (
         <div className="hidden md:block sticky top-0 z-50">
           <Navbar />
@@ -352,20 +169,20 @@ export default async function HomePage({
         <Navbar />
       )}
 
-      {/* Reusable Mobile Header with Light Frosted Winter Return Navigation */}
       {activeTab && activeTab !== "categories" && (
-        <div className="md:hidden bg-gradient-to-r from-white/95 via-[#F4F9FF]/95 to-white/95 backdrop-blur-xl border-b border-sky-200/70 h-14 flex items-center px-4 sticky top-0 z-40 select-none shadow-[0_4px_20px_rgba(15,26,54,0.06)]">
+        <div className="mobile-tab-header md:hidden sticky top-0 z-40 flex items-center px-4">
           <Link
             href={
               ["account", "cart"].includes(activeTab)
                 ? "/"
                 : "/?tab=account"
             }
-            className="h-9 w-9 rounded-full bg-sky-50 border border-sky-200/80 flex items-center justify-center text-[#0F1A36] hover:bg-sky-100/70 active:scale-90 transition-all"
+            aria-label={["account", "cart"].includes(activeTab) ? "Back to home" : "Back to account"}
+            className="shop-action mobile-action"
           >
-            <ArrowLeft className="w-4.5 h-4.5 text-[#0F1A36]" />
+            <ArrowLeft size={19} />
           </Link>
-          <span className="ml-3 font-black text-[#0F1A36] text-xs uppercase tracking-[0.16em]">
+          <span className="ml-3 font-bold tracking-tight text-base">
             {activeTab === "cart"
               ? "My Cart"
               : activeTab === "account"
@@ -394,6 +211,7 @@ export default async function HomePage({
                                       ? "Gift Cards"
                                       : activeTab}
           </span>
+          <MobileSupportButton tab={activeTab} />
         </div>
       )}
 
@@ -402,12 +220,14 @@ export default async function HomePage({
           <div className="md:hidden flex-1 flex flex-col">
             <MobileCategories
               categories={allCategories}
-              products={allProductsForSearch}
+              collections={<OccasionLinks products={index} compact />}
+              products={index.filter(p => rentable(p) && p.image).slice(0, 60)}
               isLoggedIn={isLoggedIn}
             />
           </div>
           <div className="hidden md:block flex-1 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 w-full">
-            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-8">All Rental Categories</h1>
+            <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight mb-6">All rental categories</h1>
+            <div className="mb-6"><SeasonalCollections products={index} /></div>
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6">
               {allCategories.map((cat) => {
                 const IconComponent = getCategoryIcon(cat.slug)
@@ -420,7 +240,7 @@ export default async function HomePage({
                     <div className="w-16 h-16 rounded-[22px] bg-slate-50 border border-slate-100/50 text-slate-450 group-hover:bg-[#FAF5EF] group-hover:border-[#C5A880]/30 group-hover:text-[#6F4E37] flex items-center justify-center mb-4 transition-all duration-300 shadow-xs group-hover:shadow-[0_4px_12px_rgba(197,168,128,0.1)]">
                       <IconComponent className="w-7 h-7 transition-all duration-300 group-hover:scale-110 group-hover:rotate-[3deg] fill-none group-hover:fill-[#C5A880] stroke-current" strokeWidth={1.8} />
                     </div>
-                    <span className="font-semibold text-slate-600 text-xs tracking-wide group-hover:text-slate-900 group-hover:font-extrabold transition-all duration-300">{cat.name}</span>
+                    <span className="font-semibold text-slate-600 text-xs tracking-wide break-all text-center group-hover:text-slate-900 group-hover:font-extrabold transition-all duration-300">{cat.name}</span>
                   </Link>
                 )
               })}
@@ -428,492 +248,55 @@ export default async function HomePage({
           </div>
         </>
       ) : isLoggedIn && activeTab ? (
-        <CustomerDashboardClient
-          activeTab={activeTab}
-          allCategories={allCategories}
-          allProductsForSearch={allProductsForSearch}
-          searchParams={params}
-        />
+        <>
+          <CustomerDashboardClient
+            activeTab={activeTab}
+            allCategories={allCategories}
+            allProductsForSearch={allProductsForSearch.map(item => ({ ...item, ...displayPhotos(item) }))}
+            searchParams={params}
+          />
+          {account && (
+            <div className="mx-auto w-full max-w-7xl min-w-0 px-4 sm:px-6 lg:px-8 mb-8 space-y-5">
+              <RecentlyViewedSection allProducts={recent} personalize />
+              <OccasionLinks products={index} />
+            </div>
+          )}
+        </>
       ) : (
         <>
-          {/* --- TOP SLIDER CAROUSEL (MYNTRA/FLIPKART INTERFACE) --- */}
-          {!searchQuery && (
-            <section className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-6 min-w-0">
-              <HeroCarousel categorySlug={categorySlug} />
-              <RecentlyViewedSection allProducts={allProductsForSearch} userName={userName} />
-            </section>
-          )}
-          <main className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex-1 space-y-16 min-w-0">
-            {!categorySlug ? (
-              <div className="space-y-16">
-                {!searchQuery && (
-                  <>
-                {/* Row 1: Top Selection Posters */}
-                <TopSelectionRow 
-                  items={[
-                    { 
-                      name: "DSLR Cameras", 
-                      categoryName: "Cinema & Photography",
-                      category: "dslr-cameras", 
-                      query: "Canon",
-                      badge: "MOST-LOVED", 
-                      headline: "Canon EOS 5D Mark IV Cinema Kit", 
-                      subtitle: "Full-Frame 4K • Pro Zoom Lenses Included", 
-                      offer: "From ₹1,200/day", 
-                      image: "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&q=80&w=800" 
-                    },
-                    { 
-                      name: "Concert Audio", 
-                      categoryName: "Pro Live Sound",
-                      category: "pa-systems", 
-                      query: "JBL",
-                      badge: "CONCERT RIG", 
-                      headline: "JBL Professional Line-Array PA Rig", 
-                      subtitle: "2000W Active Speakers & Stage Subwoofers", 
-                      offer: "From ₹2,499/day", 
-                      image: "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?auto=format&fit=crop&q=80&w=800" 
-                    },
-                    { 
-                      name: "Wedding Couture", 
-                      categoryName: "Royal Fashion",
-                      category: "wedding-fashion", 
-                      query: "Bridal",
-                      badge: "ROYAL COUTURE", 
-                      headline: "Designer Bridal Lehengas & Sherwanis", 
-                      subtitle: "Handcrafted Zari Embroidery • Dry-Cleaned", 
-                      offer: "From ₹1,999/day", 
-                      image: "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&q=80&w=800" 
-                    },
-                    { 
-                      name: "Office Furniture", 
-                      categoryName: "Ergonomic Work",
-                      category: "office-chairs", 
-                      query: "Herman",
-                      badge: "EXECUTIVE PICK", 
-                      headline: "Herman Miller Aeron Ergonomic Classic", 
-                      subtitle: "PostureFit SL Back Support • Pellicle Mesh", 
-                      offer: "From ₹449/day", 
-                      image: "https://images.unsplash.com/photo-1505797149-43b0069ec26b?auto=format&fit=crop&q=80&w=800" 
-                    },
-                  ]}
-                />
-
-                {/* Row 2: Premium Rent Partners */}
-                <PremiumPartnersRow />
-
-                {/* Row 3: Featured Brands [AD] Posters */}
-                <FeaturedBrandsRow />
-
-                {/* Row 4: Spotlight's On Posters */}
-                <SpotlightRow 
-                  items={[
-                    { 
-                      name: "Wedding Fashion", 
-                      categoryName: "Bridal Couture",
-                      category: "wedding-fashion", 
-                      query: "Gown",
-                      badge: "TRENDING STORE", 
-                      headline: "Royal Bridal & Reception Gowns", 
-                      subtitle: "Hand-embellished luxury reception gowns", 
-                      offer: "From ₹1,199/day", 
-                      action: "Wedding Store", 
-                      image: "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&q=80&w=800" 
-                    },
-                    { 
-                      name: "Studio Recording", 
-                      categoryName: "Broadcast Audio",
-                      category: "microphones", 
-                      query: "Shure",
-                      badge: "PRO RECORDING", 
-                      headline: "Shure SM7B & Podcast Studio Mics", 
-                      subtitle: "Dynamic vocal mic with boom arm & shockmount", 
-                      offer: "Under ₹499/day", 
-                      action: "Studio Audio", 
-                      image: "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&q=80&w=800" 
-                    },
-                    { 
-                      name: "Camping & Trekking", 
-                      categoryName: "Outdoor Expedition",
-                      category: "camping-tents", 
-                      query: "Camping",
-                      badge: "ALL-WEATHER", 
-                      headline: "Coleman WeatherTec 4-Person Tents", 
-                      subtitle: "Waterproof dome tents with ground mats", 
-                      offer: "Min. 40% Off", 
-                      action: "Camping Rigs", 
-                      image: "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&q=80&w=800" 
-                    },
-                    { 
-                      name: "Gaming Gear", 
-                      categoryName: "Next-Gen Gaming",
-                      category: "gaming-consoles", 
-                      query: "PlayStation",
-                      badge: "GAMING HIT", 
-                      headline: "Sony PlayStation 5 Console & 4K VR", 
-                      subtitle: "DualSense wireless controllers & games pack", 
-                      offer: "From ₹399/day", 
-                      action: "Rent Consoles", 
-                      image: "https://images.unsplash.com/photo-1606813907291-d86efa9b94db?auto=format&fit=crop&q=80&w=800" 
-                    },
-                  ]}
-                />
-
-                {/* Winter Special Curated Collections */}
-                <WinterSpecialSections products={catalogProducts} />
-
-                {/* Row 5: Suggested For You */}
-                <div className="space-y-4">
-                  <div className="flex justify-between items-center">
-                    <h2 className="text-lg font-black text-[#0F1A36] tracking-tight">Suggested For You</h2>
-                    <div className="bg-white/95 hover:bg-sky-50 border border-sky-200/80 p-2 rounded-full cursor-pointer transition-colors select-none">
-                      <ChevronRight className="w-4 h-4 text-[#0F1A36]" />
-                    </div>
-                  </div>
-                  <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
-                    {catalogProducts.slice(0, 6).map((product, idx) => {
-                      const { rating } = getSimulatedRating(product.id)
-                      const { mrp } = getSimulatedMRP(product.priceDaily)
-                      return (
-                        <Link href={`/products/${product.id}`} key={idx} className="flex-shrink-0 w-48 bg-white/95 border border-sky-200/75 rounded-2xl overflow-hidden p-2.5 shadow-2xs flex flex-col justify-between h-72 hover:border-sky-400 hover:shadow-[0_10px_24px_rgba(14,116,144,0.1)] transition-all">
-                          <div className="aspect-square bg-[#F4F9FF] rounded-xl overflow-hidden relative shrink-0">
-                            <Image 
-                              src={product.image || ''} 
-                              alt={product.name} 
-                              fill
-                              sizes="(max-width: 768px) 30vw, 20vw"
-                              className="object-cover" 
-                            />
-                            <span className="absolute bottom-2 left-2 text-white font-extrabold text-[9px] px-1.5 py-0.5 rounded-md flex items-center gap-0.5 select-none shadow-sm z-10" style={{ backgroundColor: '#047857' }}>
-                              {rating} <Star className="w-2.5 h-2.5 fill-current" />
-                            </span>
-                          </div>
-                          <div className="pt-2.5 flex flex-col justify-between flex-grow">
-                            <h4 className="text-xs font-bold text-[#0F1A36] line-clamp-2 overflow-hidden tracking-wide leading-[16px] h-[32px]">{product.name}</h4>
-                            <div className="mt-2 space-y-0.5 font-mono">
-                              <div className="flex items-baseline gap-1">
-                                <span className="text-xs text-[#8D7B68] line-through">₹{mrp}</span>
-                                <span className="text-sm font-black text-[#0F1A36]">₹{product.priceDaily.toLocaleString()}</span>
-                              </div>
-                              <p className="text-[9.5px] font-bold text-[#0284C7]">Winter Offer + Coupon</p>
-                            </div>
-                          </div>
-                        </Link>
-                      )
-                    })}
-                  </div>
+          <main className="rental-store mx-auto flex-1 w-full max-w-7xl min-w-0 px-4 sm:px-6 lg:px-8 pt-4 pb-8 space-y-6">
+            {home && (
+              <>
+                <h1 className="sr-only">Rent equipment, outfits and venues in Ahmedabad and Gandhinagar</h1>
+                <FeaturedRentals listings={selectPromotions(catalogProducts)} />
+                <div className="flex items-center justify-between text-sm font-semibold text-stone-600">
+                  <span className="text-xs sm:text-sm">Ahmedabad &amp; Gandhinagar</span>
+                  <a href="#catalog-grid" className="inline-flex items-center text-[#754118]">All rentals <ChevronRight size={16} /></a>
                 </div>
-
-                {/* Row 6: Great Finds For You */}
-                <div className="space-y-4">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <h3 className="text-lg font-black text-[#0F1A36] tracking-tight">Great finds for you</h3>
-                    <span className="text-[#8D7B68] text-[9px] font-bold uppercase tracking-wide">Featured</span>
-                  </div>
-                  <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
-                    {catalogProducts.slice(6, 12).map((product, idx) => {
-                      const { rating } = getSimulatedRating(product.id)
-                      const { mrp } = getSimulatedMRP(product.priceDaily)
-                      const bankOfferPrice = Math.round(product.priceDaily * 0.9)
-                      return (
-                        <Link href={`/products/${product.id}`} key={idx} className="flex-shrink-0 w-48 bg-white/95 border border-sky-200/75 rounded-2xl overflow-hidden p-2.5 shadow-2xs flex flex-col justify-between h-72 hover:border-sky-400 hover:shadow-[0_10px_24px_rgba(14,116,144,0.1)] transition-all">
-                          <div className="aspect-square bg-[#F4F9FF] rounded-xl overflow-hidden relative shrink-0">
-                            <Image 
-                              src={product.image || ''} 
-                              alt={product.name} 
-                              fill
-                              sizes="(max-width: 768px) 30vw, 20vw"
-                              className="object-cover" 
-                            />
-                            <span className="absolute bottom-2 left-2 text-white font-extrabold text-[9px] px-1.5 py-0.5 rounded-md flex items-center gap-0.5 select-none shadow-sm z-10" style={{ backgroundColor: '#047857' }}>
-                              {rating} <Star className="w-2.5 h-2.5 fill-current" />
-                            </span>
-                          </div>
-                          <div className="pt-2.5 flex flex-col justify-between flex-grow">
-                            <h4 className="text-xs font-bold text-[#0F1A36] line-clamp-2 overflow-hidden tracking-wide leading-[16px] h-[32px]">{product.name}</h4>
-                            <div className="mt-2 space-y-0.5 font-mono">
-                              <div className="flex items-baseline gap-1">
-                                <span className="text-xs text-[#8D7B68] line-through">₹{mrp}</span>
-                                <span className="text-sm font-black text-[#0F1A36]">₹{product.priceDaily.toLocaleString()}</span>
-                              </div>
-                              <p className="text-[9.5px] font-bold text-slate-600">₹{bankOfferPrice.toLocaleString()} with Bank offer</p>
-                            </div>
-                          </div>
-                        </Link>
-                      )
-                    })}
-                  </div>
-                </div>
-                </>)}
-
-                <CatalogGridClient
-                  initialProducts={catalogProducts}
-                  userWishlistProductIds={[]}
-                  allCategories={allCategories}
-                />
-              </div>
-            ) : (
-              <div className="w-full space-y-12">
-                {catalogProducts.length === 0 ? (
-                  <div className="text-center py-24 bg-white rounded-xl border border-dashed border-slate-300 shadow-sm">
-                    <div className="h-16 w-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <Tag className="h-8 w-8 text-slate-300" />
-                    </div>
-                    <h3 className="text-lg font-bold text-slate-900 font-sans">No rentable assets found</h3>
-                    <p className="text-slate-500 mt-1 mb-6 max-w-sm mx-auto text-xs font-semibold leading-relaxed">
-                      We couldn't find any listings matching your active filters. Try resetting the filters or modifying your search query.
-                    </p>
-                    <Link href="/">
-                      <Button variant="outline" className="border-slate-300 font-bold text-xs uppercase tracking-wide px-6 py-2.5">Clear All Filters</Button>
-                    </Link>
-                  </div>
-                ) : (
-                  <>
-                    {/* Theme-based Category Spotlight Section */}
-                    {(() => {
-                      const slug = categorySlug?.toLowerCase() || "";
-                      const isWedding = slug.includes("wedding") || slug.includes("fashion") || slug.includes("gown") || slug.includes("lehenga");
-
-                      if (!isWedding) return null;
-
-                      const themeBg = "from-[#581C87] via-[#701A75] to-[#9D174D]";
-                      const themeTitle = "Royal Wedding Store";
-                      const themeDesc = "Grand bridal couture, designer sherwanis, and luxury reception styling.";
-
-                      const sectionA_title = "Bridal Gowns & Lehengas";
-                      const sectionA_keywords = ["lehenga", "gown", "bridal", "saree", "dress", "gold", "embroidery"];
-
-                      const sectionB_title = "Sherwanis & Groom Suits";
-                      const sectionB_keywords = ["sherwani", "tuxedo", "suit", "groom", "jodhpur", "blazer"];
-
-                      const cardBadgeText = "Dry-Cleaned & Pressed";
-
-                      const trustPerks = [
-                        { icon: <Sparkles className="w-5 h-5 text-purple-600" />, title: "Sanitized & Altered", desc: "Professional dry-cleaning & custom alteration tailoring included" },
-                        { icon: <ShieldCheck className="w-5 h-5 text-[#C5A880]" />, title: "₹0 Security Deposit", desc: "Rent seamlessly via digital Aadhaar/KYC verification" },
-                        { icon: <Truck className="w-5 h-5 text-emerald-500" />, title: "Home Fit Trials", desc: "Schedule sizing & trial delivery before the main wedding day" },
-                        { icon: <RotateCcw className="w-5 h-5 text-rose-500" />, title: "Free Pickups", desc: "Complimentary reverse courier collection from your doorstep" },
-                      ];
-
-                      const howItWorks = [
-                        { step: "01", title: "Select Wedding Outfit", desc: "Choose from royal collections of premium bridal and groom couture." },
-                        { step: "02", title: "KYC & Custom Alteration", desc: "Confirm your sizes & Aadhaar verification for zero-security renting." },
-                        { step: "03", title: "Celebrate In Vibe", desc: "Outfit arrives sanitized, pressed, and sealed in customized garment bag." },
-                        { step: "04", title: "Reverse Pickup", desc: "No washing needed; pack outfit; we pick it up post event." },
-                      ];
-
-                      // Dynamic Filter Helper
-                      const filterItems = (kws: string[]) => {
-                        const filtered = catalogProducts.filter(p =>
-                          kws.some(kw =>
-                            p.name.toLowerCase().includes(kw.toLowerCase()) ||
-                            (p.description && p.description.toLowerCase().includes(kw.toLowerCase()))
-                          )
-                        );
-                        return filtered.length >= 3 ? filtered : catalogProducts.slice(0, 6);
-                      };
-
-                      const itemsA = filterItems(sectionA_keywords);
-                      const itemsB = filterItems(sectionB_keywords);
-
-                      return (
-                        <div className="space-y-12">
-                          {/* Main Spotlight Banner */}
-                          <div className={`relative w-full rounded-3xl p-6 md:p-8 text-white overflow-hidden shadow-lg bg-gradient-to-br ${themeBg}`}>
-                            <div className="absolute inset-0 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:24px_24px] opacity-[0.03] pointer-events-none" />
-                            <div className="relative z-10 max-w-2xl space-y-3">
-                              <span className="text-[10px] bg-[#C5A880] text-[#0F1A36] font-black px-2.5 py-1 rounded-full uppercase tracking-wider">
-                                PLATFORM SPONSOR
-                              </span>
-                              <h1 className="text-2xl md:text-3xl font-black uppercase tracking-tight leading-none">
-                                {themeTitle}
-                              </h1>
-                              <p className="text-sm text-slate-200 font-semibold leading-relaxed">
-                                {themeDesc}
-                              </p>
-                              <div className="pt-2">
-                                <span className="text-[11px] font-bold bg-white/10 border border-white/20 px-3 py-1.5 rounded-lg">
-                                  Verified Quality & Logistics Handled By RentKart
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Dynamic Trust Perks Banner */}
-                          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                            {trustPerks.map((perk, i) => (
-                              <div key={i} className="bg-white border border-slate-200/65 rounded-2xl p-4 flex flex-col justify-start space-y-2.5 shadow-sm hover:scale-[1.01] transition-transform duration-200">
-                                <div className="p-2 bg-slate-50 border border-slate-100 rounded-xl w-fit">
-                                  {perk.icon}
-                                </div>
-                                <div>
-                                  <h4 className="text-[11px] font-black text-slate-900 uppercase tracking-wider">{perk.title}</h4>
-                                  <p className="text-[10px] text-slate-500 font-semibold mt-0.5 leading-relaxed">{perk.desc}</p>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-
-                          {/* Rental Calculator / Simulator Widget */}
-                          <RentalSimulator categorySlug={slug} />
-
-                          {/* Section A: Horizontal Deal Row */}
-                          <div className="bg-gradient-to-r from-slate-100/50 via-white to-slate-100/30 border border-slate-200/60 rounded-3xl p-5 shadow-sm space-y-4">
-                            <div className="flex justify-between items-center select-none">
-                              <div>
-                                <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">{sectionA_title}</h3>
-                                <p className="text-slate-550 text-[10px] font-bold uppercase tracking-wider">Top Rated Asset Rentals</p>
-                              </div>
-                              <span className="text-[10px] bg-[#0A5C36] text-white font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">
-                                EXCELLENT CHOICE
-                              </span>
-                            </div>
-                            <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
-                              {itemsA.map((product) => {
-                                const { rating } = getSimulatedRating(product.id);
-                                const { mrp, discount } = getSimulatedMRP(product.priceDaily);
-                                return (
-                                  <Link
-                                    href={`/products/${product.id}`}
-                                    key={product.id}
-                                    className="flex-shrink-0 w-44 bg-white border border-slate-200/85 rounded-2xl p-2 flex flex-col justify-between h-[285px] shadow-sm hover:border-[#C5A880]/50 hover:scale-[1.015] transition-all"
-                                  >
-                                    <div className="aspect-square bg-slate-50 rounded-xl overflow-hidden relative shrink-0">
-                                      <Image 
-                                        src={product.image || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23f1f5f9'/></svg>"} 
-                                        alt={product.name} 
-                                        fill
-                                        sizes="(max-width: 640px) 150px, 200px"
-                                        className="object-cover" 
-                                      />
-                                      <span className="absolute bottom-2 left-2 text-white font-extrabold text-[8px] px-1.5 py-0.5 rounded-md flex items-center gap-0.5 select-none" style={{ backgroundColor: '#0A5C36' }}>
-                                        {rating} <Star className="w-2 h-2 fill-current" />
-                                      </span>
-                                    </div>
-                                    <div className="pt-2 flex flex-col justify-between flex-grow space-y-1.5">
-                                      <h4 className="text-[11px] font-black text-slate-900 line-clamp-2 tracking-wide leading-tight min-h-[30px]">{product.name}</h4>
-
-                                      <span className="text-[8px] bg-slate-100 border border-slate-200/60 text-slate-700 px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wide w-fit block truncate">
-                                        {cardBadgeText}
-                                      </span>
-
-                                      <div className="mt-1 space-y-0.5">
-                                        <span className="text-[9px] bg-indigo-50 border border-indigo-150 text-indigo-700 px-2 py-0.5 rounded font-black uppercase tracking-wider">
-                                          Rent: {discount}% Off
-                                        </span>
-                                        <div className="flex items-baseline gap-1 font-mono pt-1">
-                                          <span className="text-[10px] text-slate-400 line-through">₹{mrp}</span>
-                                          <span className="text-xs font-black text-slate-900">₹{product.priceDaily.toLocaleString()}</span>
-                                          <span className="text-[9px] text-slate-450 font-sans font-semibold">/d</span>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </Link>
-                                );
-                              })}
-                            </div>
-                          </div>
-
-                          {/* How it Works Step Pipeline (IQ 200+ Rental flow) */}
-                          <div className="bg-slate-900 text-white rounded-3xl p-6 border border-slate-800 relative overflow-hidden">
-                            <div className="absolute inset-0 bg-[radial-gradient(#ffffff_1px,transparent_1px)] [background-size:20px_20px] opacity-[0.015] pointer-events-none" />
-
-                            <div className="relative z-10 space-y-6">
-                              <div className="text-center space-y-1">
-                                <span className="text-[9px] bg-[#C5A880] text-[#0F1A36] font-black px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                                  HASSLE FREE HIRE
-                                </span>
-                                <h2 className="text-base font-extrabold uppercase tracking-wide text-white">How RentKart Operations Work</h2>
-                                <p className="text-[11px] text-slate-400 max-w-md mx-auto leading-relaxed">Learn how our secure logistics system makes equipment hire easy & deposit-free</p>
-                              </div>
-
-                              <div className="grid grid-cols-1 md:grid-cols-4 gap-6 pt-2">
-                                {howItWorks.map((step, idx) => (
-                                  <div key={idx} className="bg-slate-850/80 border border-slate-800 rounded-2xl p-4 space-y-3 relative group">
-                                    <div className="absolute top-3 right-4 text-slate-700 font-mono font-black text-2xl group-hover:text-[#C5A880]/40 transition-colors">
-                                      {step.step}
-                                    </div>
-                                    <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-[#C5A880] font-black text-xs">
-                                      {idx + 1}
-                                    </div>
-                                    <div>
-                                      <h4 className="text-xs font-black uppercase tracking-wider text-slate-100">{step.title}</h4>
-                                      <p className="text-[10px] text-slate-400 font-semibold mt-1 leading-relaxed">{step.desc}</p>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Section B: Horizontal Deal Row */}
-                          <div className="bg-gradient-to-r from-slate-100/50 via-white to-slate-100/30 border border-slate-200/60 rounded-3xl p-5 shadow-sm space-y-4">
-                            <div className="flex justify-between items-center select-none">
-                              <div>
-                                <h2 className="text-base font-black text-slate-900 uppercase tracking-tight">{sectionB_title}</h2>
-                                <p className="text-slate-550 text-[10px] font-bold uppercase tracking-wider">High Demand Active Listings</p>
-                              </div>
-                              <span className="text-[10px] bg-[#1E3A8A] text-white font-extrabold px-3 py-1 rounded-full uppercase tracking-wider">
-                                PREMIUM INVENTORY
-                              </span>
-                            </div>
-                            <div className="flex gap-4 overflow-x-auto no-scrollbar pb-2">
-                              {itemsB.map((product) => {
-                                const { rating } = getSimulatedRating(product.id);
-                                const { mrp, discount } = getSimulatedMRP(product.priceDaily);
-                                return (
-                                  <Link
-                                    href={`/products/${product.id}`}
-                                    key={product.id}
-                                    className="flex-shrink-0 w-44 bg-white border border-slate-200/85 rounded-2xl p-2 flex flex-col justify-between h-[285px] shadow-sm hover:border-[#C5A880]/50 hover:scale-[1.015] transition-all"
-                                  >
-                                    <div className="aspect-square bg-slate-50 rounded-xl overflow-hidden relative shrink-0">
-                                      <Image 
-                                        src={product.image || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23f1f5f9'/></svg>"} 
-                                        alt={product.name} 
-                                        fill
-                                        sizes="(max-width: 640px) 150px, 200px"
-                                        className="object-cover" 
-                                      />
-                                      <span className="absolute bottom-2 left-2 text-white font-extrabold text-[8px] px-1.5 py-0.5 rounded-md flex items-center gap-0.5 select-none" style={{ backgroundColor: '#0A5C36' }}>
-                                        {rating} <Star className="w-2 h-2 fill-current" />
-                                      </span>
-                                    </div>
-                                    <div className="pt-2 flex flex-col justify-between flex-grow space-y-1.5">
-                                      <h4 className="text-[11px] font-black text-slate-900 line-clamp-2 tracking-wide leading-tight min-h-[30px]">{product.name}</h4>
-
-                                      <span className="text-[8px] bg-slate-100 border border-slate-200/60 text-slate-700 px-1.5 py-0.5 rounded-md font-bold uppercase tracking-wide w-fit block truncate">
-                                        {cardBadgeText}
-                                      </span>
-
-                                      <div className="mt-1 space-y-0.5">
-                                        <span className="text-[9px] bg-emerald-50 border border-emerald-150 text-emerald-700 px-2 py-0.5 rounded font-black uppercase tracking-wider">
-                                          Save {discount}%
-                                        </span>
-                                        <div className="flex items-baseline gap-1 font-mono pt-1">
-                                          <span className="text-[10px] text-slate-450 line-through">₹{mrp}</span>
-                                          <span className="text-xs font-black text-slate-900">₹{product.priceDaily.toLocaleString()}</span>
-                                          <span className="text-[9px] text-slate-400 font-sans font-semibold">/d</span>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  </Link>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })()}
-
-                    <CatalogGridClient
-                      initialProducts={catalogProducts}
-                      userWishlistProductIds={[]}
-                      allCategories={allCategories}
-                    />
-                  </>
-                )}
-              </div>
+                <SeasonalCollections products={catalogProducts} />
+                <OccasionLinks products={catalogProducts} />
+                <RecentlyViewedSection allProducts={recent} personalize />
+                <BudgetLinks products={catalogProducts} />
+              </>
             )}
+            <section aria-label="Rental catalog" className="space-y-4">
+              {home ? (
+                <div className="flex justify-between items-center gap-2">
+                  <h2 className="store-title text-xl sm:text-2xl font-bold">Explore rentals</h2>
+                  <Link href="/?tab=categories" className="flex items-center text-xs sm:text-sm font-semibold gap-1 text-[#805024] hover:underline">
+                    All categories <ChevronRight size={16} />
+                  </Link>
+                </div>
+              ) :
+                <CatalogIntro products={catalogProducts} category={selectedCategory} collection={collection?.id} query={searchQuery} />}
+              {browsingCategory && !params.maxPrice && !params.minPrice && !params.rating &&
+                <BudgetLinks products={catalogProducts} category={categorySlug} />}
+              {!searchResult.success ? <p role="alert">The catalog is temporarily unavailable. Please try again.</p> :
+                <CatalogGridClient key={JSON.stringify(params)} initialProducts={catalogProducts} allCategories={options} />}
+            </section>
+            {estimates.length > 0 && <RentalSimulator key={JSON.stringify(params)} products={estimates}
+              today={rentalDay(new Date()).toISOString().slice(0, 10)} />}
+            {!home && <OccasionLinks products={index} />}
           </main>
         </>
       )}
@@ -949,21 +332,20 @@ export default async function HomePage({
             <ul className="space-y-2 text-xs">
               {/* Subtle Seller landing link (Our pro seller central gateway) */}
               <li><Link href="/seller-center" className="hover:text-[#FAF5EF] font-extrabold text-[#C5A880] uppercase tracking-wider">Sell on RentKart</Link></li>
-              <li><Link href="#" className="hover:text-white font-semibold">Vendor Code of Conduct</Link></li>
-              <li><Link href="#" className="hover:text-white font-semibold">Insurance Policy</Link></li>
               <li><Link href="/contact" className="hover:text-white font-semibold">Support Center</Link></li>
             </ul>
           </div>
           <div>
             <h4 className="font-bold text-white mb-3 select-none">Trust & Safety</h4>
             <ul className="space-y-2 text-xs">
+              <li><Link href="/rental-policy" className="hover:text-white">Rental Policy</Link></li>
               <li><Link href="/privacy-policy" className="hover:text-white font-semibold">Privacy Policy</Link></li>
               <li><Link href="/terms-of-service" className="hover:text-white font-semibold">Terms of Service</Link></li>
               <li><Link href="/contact" className="hover:text-white font-semibold">Contact Us</Link></li>
             </ul>
           </div>
         </div>
-        <div className="border-t border-slate-800 pt-6 pb-24 md:pb-6 text-center text-xs text-slate-400 bg-slate-955 select-none">
+        <div className="border-t border-slate-800 py-6 text-center text-xs text-slate-400 bg-slate-955 select-none">
           © {new Date().getFullYear()} RentKart. All rights reserved.
         </div>
       </footer>

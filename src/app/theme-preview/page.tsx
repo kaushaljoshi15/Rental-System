@@ -1,37 +1,11 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Image from 'next/image'
-import Link from 'next/link'
 import { 
-  Sparkles, 
-  ShieldCheck, 
-  Zap, 
-  ArrowUpRight, 
-  Star, 
-  Search, 
-  ShoppingCart, 
-  User, 
-  Camera, 
-  Laptop, 
-  Shirt, 
-  Building, 
-  Volume2, 
-  Check, 
-  Layers,
-  ChevronRight,
-  Palette,
-  Sliders,
-  RotateCcw,
-  Copy,
-  Code2,
-  X,
-  Type,
-  Paintbrush,
-  Download,
-  Eye
-} from 'lucide-react'
+Sparkles, ShieldCheck, Zap, ArrowUpRight, Star, Search, Check, ChevronRight, Palette, Sliders, RotateCcw, Copy, Code2, X, Paintbrush
+ } from 'lucide-react'
 
 export interface ThemeConfig {
   id: number
@@ -54,7 +28,7 @@ export interface ThemeConfig {
   swatches: { name: string; hex: string }[]
 }
 
-export const THEMES: ThemeConfig[] = [
+const THEMES: ThemeConfig[] = [
   // --- BATCH 1 (1–5) ---
   {
     id: 1,
@@ -817,11 +791,6 @@ export default function ThemePreviewPage() {
   })
 
   // When selected preset changes, reset activeTheme to that preset
-  useEffect(() => {
-    const nextPreset = THEMES.find((t) => t.id === selectedThemeId) || THEMES[6]
-    setActiveTheme({ ...nextPreset })
-  }, [selectedThemeId])
-
   const batches = ['All', 'Batch 1', 'Batch 2', 'Batch 3', 'Batch 4', 'Batch 5', 'Batch 6']
   const filteredThemes = filterBatch === 'All' ? THEMES : THEMES.filter((t) => t.batch === filterBatch)
 
@@ -1056,7 +1025,7 @@ module.exports = {
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setSelectedThemeId(t.id)}
+                  onClick={() => { setSelectedThemeId(t.id); setActiveTheme({ ...t }) }}
                   className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-bold shrink-0 transition-all cursor-pointer ${
                     isSelected
                       ? 'bg-white text-slate-900 border-amber-400 ring-2 ring-amber-400/50 shadow-lg scale-102'

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from "react"
+import { useState, useRef, useCallback } from "react"
 import Link from "next/link"
 import Image from "next/image"
 import { ChevronLeft, ChevronRight } from "lucide-react"
@@ -198,13 +198,6 @@ export function HeroCarousel({ categorySlug }: HeroCarouselProps) {
   const [isAnimated, setIsAnimated] = useState(false)
   const [isPaused, setIsPaused] = useState(false)
   const [dotCycleId, setDotCycleId] = useState(0)
-
-  // Reset cleanly when filtered category changes
-  useEffect(() => {
-    setIsAnimated(false)
-    setVirtualIndex(totalSlides > 1 ? CLONE_COUNT : 0)
-    setDotCycleId((id) => id + 1)
-  }, [categorySlug, totalSlides])
 
   const activeIndex = showControls
     ? ((virtualIndex - CLONE_COUNT) % totalSlides + totalSlides) % totalSlides

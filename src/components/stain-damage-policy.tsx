@@ -1,17 +1,9 @@
 'use client'
 
-import React, { useState } from "react"
+import { useState } from "react"
 import { 
-  ShieldCheck, 
-  Sparkles, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Scissors, 
-  Smartphone, 
-  X, 
-  ChevronRight,
-  ShieldAlert
-} from "lucide-react"
+ShieldCheck, CheckCircle2, AlertTriangle, Scissors, Smartphone, X, ChevronRight
+ } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 
@@ -22,7 +14,7 @@ interface StainDamagePolicyProps {
 }
 
 export function StainDamagePolicy({ 
-  outfitCategory = "Occasion Wear", 
+
   depositAmount = 1000,
   variant = "inline"
 }: StainDamagePolicyProps) {

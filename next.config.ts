@@ -3,6 +3,7 @@ import withBundleAnalyzer from "@next/bundle-analyzer";
 
 const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
+  devIndicators: false,
   experimental: {
     optimizePackageImports: ["lucide-react", "recharts"],
   },
@@ -12,6 +13,8 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "images.unsplash.com",
       },
+      { protocol: "https", hostname: "res.cloudinary.com" },
+      { protocol: "https", hostname: "placehold.co" },
     ],
   },
   async rewrites() {

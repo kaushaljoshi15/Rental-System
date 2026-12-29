@@ -22,7 +22,7 @@ interface CategoryItem {
   name: string
   slug: string | null
   query?: string | null
-  icon: any
+  icon: import("lucide-react").LucideIcon
 }
 
 interface SubCategoryOption {
@@ -309,9 +309,9 @@ export function CategoryBar() {
     { name: "Banquet Halls", slug: "event-infrastructure", icon: Building },
     { name: "Camping Gear", slug: "camping-tents", icon: Tent },
     { name: "Laptops & PCs", slug: "laptops", icon: Laptop },
-    { name: "Gaming Hub", slug: "gaming-consoles", query: "playstation", icon: Gamepad },
-    { name: "Sound Systems", slug: "speakers", query: "sound", icon: Volume2 },
-    { name: "Fitness Gear", slug: "fitness-gear", query: "treadmill", icon: Dumbbell },
+    { name: "Gaming Hub", slug: "gaming-consoles", icon: Gamepad },
+    { name: "Sound Systems", slug: "speakers", icon: Volume2 },
+    { name: "Fitness Gear", slug: "fitness-gear", icon: Dumbbell },
     { name: "Heavy Tools", slug: "heavy-tools", icon: Wrench }
   ]
 
@@ -321,7 +321,7 @@ export function CategoryBar() {
         (c.slug && activeCategory === c.slug) || 
         (c.query && activeQuery === c.query)
       ))
-      return !anyOtherActive
+      return !anyOtherActive && !searchParams.get("collection") && !activeCategory && !activeQuery
     }
     if (cat.slug && activeCategory === cat.slug) {
       return true
@@ -333,63 +333,25 @@ export function CategoryBar() {
   }
 
   return (
-    <div 
-      className={`w-full bg-transparent border-t relative z-40 select-none transition-all duration-500 ease-in-out ${
-        isScrolled
-          ? "max-h-12 border-slate-100/10 shadow-[0_4px_20px_rgba(0,0,0,0.02)]"
-          : "max-h-28 opacity-100 border-slate-100/30"
-      }`}
+    <div className="shop-strip w-full relative select-none"
       onMouseLeave={() => setHoveredCategory(null)}
     >
-      <style>{`
-        .no-scrollbar::-webkit-scrollbar {
-          display: none;
-        }
-      `}</style>
-      
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative">
-        {/* Horizontal scroll left fade gradient */}
-        <div 
-          className={`absolute left-4 top-0 bottom-0 w-12 bg-gradient-to-r from-[#0F1A36] via-[#0F1A36]/80 to-transparent z-10 pointer-events-none transition-opacity duration-350 ${
-            showLeftFade ? "opacity-100" : "opacity-0"
-          }`}
-        />
-        
-        {/* Left Scroll Button */}
+      <div className="max-w-7xl mx-auto px-10 relative">
         {showLeftFade && (
-          <button 
-            onClick={() => scrollRef.current?.scrollBy({ left: -200, behavior: "smooth" })}
-            className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-[#162447] text-white p-2 border border-white/20 hover:bg-[#1f315e] hover:text-[#C5A880] shadow-md z-20 cursor-pointer hidden sm:flex items-center justify-center transition-all duration-200"
-            aria-label="Scroll Left"
-          >
-            <ChevronLeft className="w-4 h-4" />
+          <button aria-label="Previous categories" className="category-step left-1"
+            onClick={() => scrollRef.current?.scrollBy({ left: -280, behavior: "smooth" })}>
+            <ChevronLeft size={18} />
           </button>
         )}
-        
-        {/* Horizontal scroll right fade gradient */}
-        <div 
-          className={`absolute right-4 top-0 bottom-0 w-12 bg-gradient-to-l from-[#0F1A36] via-[#0F1A36]/80 to-transparent z-10 pointer-events-none transition-opacity duration-350 ${
-            showRightFade ? "opacity-100" : "opacity-0"
-          }`}
-        />
-        
-
-        {/* Right Scroll Button */}
         {showRightFade && (
-          <button 
-            onClick={() => scrollRef.current?.scrollBy({ left: 200, behavior: "smooth" })}
-            className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-[#162447] text-white p-2 border border-white/20 hover:bg-[#1f315e] hover:text-[#C5A880] shadow-md z-20 cursor-pointer hidden sm:flex items-center justify-center transition-all duration-200"
-            aria-label="Scroll Right"
-          >
-            <ChevronRight className="w-4 h-4" />
+          <button aria-label="More categories" className="category-step right-1"
+            onClick={() => scrollRef.current?.scrollBy({ left: 280, behavior: "smooth" })}>
+            <ChevronRight size={18} />
           </button>
         )}
-
         <div 
           ref={scrollRef}
-          className={`flex justify-start md:justify-between items-center gap-3 sm:gap-5 md:gap-6 overflow-x-auto no-scrollbar scroll-smooth w-full transition-all duration-350 ${
-            isScrolled ? "py-1.5" : "py-3"
-          }`}
+          className="flex justify-between items-center gap-2 overflow-x-auto scroll-smooth w-full"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none', WebkitOverflowScrolling: 'touch' }}
         >
           {categories.map((cat, idx) => {
@@ -414,49 +376,13 @@ export function CategoryBar() {
                   if (isDashboardPage && cat.slug) setHoveredCategory(cat.slug)
                   else setHoveredCategory(null)
                 }}
-                className="flex flex-col items-center group/item cursor-pointer text-center shrink-0 min-w-[75px] sm:min-w-[85px] py-1 transition-transform active:scale-95 duration-150 focus:outline-none focus-visible:outline-none"
+                aria-current={active ? "page" : undefined}
+                className="shop-category" data-category={cat.slug || "home"}
               >
-                {/* Icon Box - Sculpted Luxury Tile with Golden Aura on Active */}
-                <div 
-                  className={`rounded-2xl flex items-center justify-center transition-all duration-300 ease-out relative overflow-hidden ${
-                    active
-                      ? "bg-gradient-to-br from-[#FFF3CC] via-[#C5A880] to-[#9B7A4B] border border-[#FFE7A3] text-[#0F1A36] shadow-[0_4px_18px_rgba(197,168,128,0.45)] scale-105"
-                      : "bg-white/[0.08] border border-white/15 text-white/80 backdrop-blur-sm group-hover/item:bg-[#C5A880]/20 group-hover/item:border-[#C5A880]/60 group-hover/item:text-[#FFE7A3] group-hover/item:shadow-[0_4px_14px_rgba(197,168,128,0.2)] group-hover/item:scale-105"
-                  } ${
-                    isScrolled 
-                      ? "w-0 h-0 opacity-0 overflow-hidden mb-0 scale-75 select-none pointer-events-none" 
-                      : "w-11 h-11 opacity-100 mb-1"
-                  }`}
-                >
-                  <Icon 
-                    strokeWidth={1.8}
-                    className={`transition-all duration-300 ${isScrolled ? "w-0 h-0 opacity-0" : "w-[18px] h-[18px] group-hover/item:scale-105"}`}
-                    fill="none"
-                    stroke="currentColor"
-                  />
-                </div>
-                
-                {/* Category Name Label */}
-                <span 
-                  className={`font-semibold tracking-wide transition-colors duration-300 font-sans ${
-                    active
-                      ? "text-[#C5A880] font-black"
-                      : "text-white/80 group-hover/item:text-[#C5A880]"
-                  } ${
-                    isScrolled ? "text-[9px] py-0.5" : "text-[11px]"
-                  }`}
-                >
-                  {cat.name}
+                <span className={isScrolled ? "category-tile compact" : "category-tile"}>
+                  <Icon size={20} strokeWidth={1.8} aria-hidden />
                 </span>
-
-                {/* Expanding Accent Gradient Line */}
-                <div 
-                  className={`h-[3px] rounded-full bg-gradient-to-r from-[#C5A880] to-[#E6E0F0] mt-1 transition-all duration-300 ease-out ${
-                    active 
-                      ? "w-6 opacity-100 scale-100" 
-                      : "w-0 opacity-0 scale-50 group-hover/item:w-4 group-hover/item:opacity-60 group-hover/item:scale-100"
-                  }`} 
-                />
+                <span>{cat.name}</span>
               </Link>
             )
           })}

@@ -1,35 +1,16 @@
 'use client'
 
-import React, { useState, useEffect, useRef, useTransition } from "react"
+import { useState, useRef, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { addDays, differenceInDays, format } from "date-fns"
 import { DateRange } from "react-day-picker"
 import { toast } from "sonner"
+import { listingRate, calculateHallRent, quoteTotals } from "@/lib/pricing"
+import { useCustomer } from "@/context/customer-context"
 import { addToCart } from "@/actions/cart"
 import {
-  Star,
-  Percent,
-  Award,
-  Info,
-  Clock,
-  Tag,
-  ChevronDown,
-  ChevronUp,
-  Package,
-  Layers,
-  CheckCircle2,
-  ThumbsUp,
-  ChevronRight,
-  ChevronLeft,
-  Calendar as CalendarIcon,
-  ShoppingCart,
-  Zap,
-  Lock,
-  Edit2,
-  Loader2,
-  ShieldCheck,
-  Check
-} from "lucide-react"
+Star, ChevronDown, ChevronUp, Package, Layers, CheckCircle2, ThumbsUp, ChevronRight, ChevronLeft, Calendar as CalendarIcon, ShoppingCart, Zap, Lock, Edit2, Loader2, Check
+ } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Calendar } from "@/components/ui/calendar"
@@ -41,6 +22,7 @@ import {
 import { StainDamagePolicy } from "@/components/stain-damage-policy"
 
 export interface ReviewItem {
+  vendorReply?: string | null
   id: string
   rating: number
   comment: string
@@ -58,6 +40,7 @@ interface ProductUnifiedDetailCardProps {
     name: string
     description: string | null
     priceDaily: number
+    rules?: string | null
     totalStock: number
     securityDeposit: number
     amenities?: string[]
@@ -68,43 +51,14 @@ interface ProductUnifiedDetailCardProps {
   isWishlisted: boolean
 }
 
-export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifiedDetailCardProps) {
+export function ProductUnifiedDetailCard({ product }: ProductUnifiedDetailCardProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
-  // 1. REAL-TIME COUNTDOWN TIMER (Ticking live second-by-second)
-  const [timeLeft, setTimeLeft] = useState({
-    days: 4,
-    hours: 1,
-    minutes: 16,
-    seconds: 43
-  })
-
-  useEffect(() => {
-    // Deterministic countdown target based on current time + 4 days, 1h, 16m, 43s
-    const target = Date.now() + (4 * 24 * 3600 + 1 * 3600 + 16 * 60 + 43) * 1000
-
-    const interval = setInterval(() => {
-      const now = Date.now()
-      const diff = Math.max(0, target - now)
-
-      const d = Math.floor(diff / (1000 * 60 * 60 * 24))
-      const h = Math.floor((diff / (1000 * 60 * 60)) % 24)
-      const m = Math.floor((diff / (1000 * 60)) % 60)
-      const s = Math.floor((diff / 1000) % 60)
-
-      setTimeLeft({ days: d, hours: h, minutes: m, seconds: s })
-    }, 1000)
-
-    return () => clearInterval(interval)
-  }, [])
-
-  // 2. DYNAMIC PRICING & RATINGS
-  const charCodeSum = product.id.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0)
-  const rating = (4.2 + (charCodeSum % 8) * 0.1).toFixed(1)
-  const reviewsCount = 85 + (charCodeSum % 210)
-  const mrp = Math.round(product.priceDaily * 1.35)
-  const discount = Math.round(((mrp - product.priceDaily) / mrp) * 100)
+  const { refresh } = useCustomer()
+  const displayReviews = product.reviews ?? []
+  const reviewsCount = displayReviews.length
+  const rating = reviewsCount ? (displayReviews.reduce((sum, r) => sum + r.rating, 0) / reviewsCount).toFixed(1) : "New"
 
   // 3. REAL-TIME RENTAL SCHEDULER STATE
   const [date, setDate] = useState<DateRange | undefined>({
@@ -116,7 +70,11 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
     ? Math.max(1, differenceInDays(date.to, date.from) + 1)
     : 0
 
-  const totalPrice = days * product.priceDaily
+  const { rate, minDays, maxDays } = listingRate(product, days)
+  const rent = date?.from && date.to && days >= minDays && days <= maxDays ? calculateHallRent(rate, date.from, date.to) : null
+  const totalPrice = rent?.total ?? 0
+  const estimate = quoteTotals(totalPrice, 0, product.securityDeposit, 0)
+  const depositVal = estimate.deposit
 
   // 4. ACTION HANDLERS
   const handleAddToCart = () => {
@@ -132,8 +90,9 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
       })
 
       if (res.success) {
+        await refresh()
         toast.success("Added to Rental Quotation!", {
-          description: `${product.name} booked for ${days} days (Total: ₹${totalPrice.toLocaleString()}).`,
+          description: `${product.name} added for ${days} days (Total: ₹${totalPrice.toLocaleString()}).`,
           action: {
             label: "View Cart",
             onClick: () => router.push("/?tab=cart")
@@ -167,6 +126,7 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
       })
 
       if (res.success) {
+        await refresh()
         router.push("/?tab=cart")
       } else {
         if (res.code === "UNAUTHORIZED" || res.message.includes("log in")) {
@@ -197,56 +157,6 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
     }))
   }
 
-  // Sub-ratings matching Flipkart screenshot 3
-  const subRatings = [
-    { label: "Quality", score: (4.4 + ((charCodeSum + 1) % 5) * 0.1).toFixed(1) },
-    { label: "Condition", score: (4.6 + ((charCodeSum + 2) % 4) * 0.1).toFixed(1) },
-    { label: "Performance", score: (4.5 + ((charCodeSum + 3) % 5) * 0.1).toFixed(1) },
-    { label: "Durability", score: (4.3 + ((charCodeSum + 4) % 6) * 0.1).toFixed(1) },
-    { label: "Value for Money", score: (4.6 + ((charCodeSum + 5) % 4) * 0.1).toFixed(1) },
-    { label: "Service", score: (4.7 + ((charCodeSum + 6) % 3) * 0.1).toFixed(1) },
-  ]
-
-  // Default verified reviews
-  const sampleReviews: ReviewItem[] = [
-    {
-      id: "rev-1",
-      rating: 5,
-      comment: "Best equipment in this rental tier. Extremely clean, properly calibrated, and delivered right on time. Saved huge capital expense for our project.",
-      isVerified: true,
-      createdAt: "2 weeks ago",
-      user: { name: "Aditya Verma", image: null }
-    },
-    {
-      id: "rev-2",
-      rating: 5,
-      comment: "Brilliant service! The security deposit was returned into my account within 24 hours of inspection. Zero hassle.",
-      isVerified: true,
-      createdAt: "1 month ago",
-      user: { name: "Rohit Deshmukh", image: null }
-    },
-    {
-      id: "rev-3",
-      rating: 4,
-      comment: "Very nice condition and worked flawlessly through our continuous schedule. Vendor was super responsive.",
-      isVerified: true,
-      createdAt: "1 month ago",
-      user: { name: "Pooja Singhania", image: null }
-    },
-    {
-      id: "rev-4",
-      rating: 5,
-      comment: "Top notch build quality. Accessories were complete in the rugged box. Highly recommended for professionals.",
-      isVerified: true,
-      createdAt: "2 months ago",
-      user: { name: "Kunal Mehra", image: null }
-    }
-  ]
-
-  const displayReviews = (product.reviews && product.reviews.length > 0)
-    ? [...product.reviews, ...sampleReviews].slice(0, 8)
-    : sampleReviews
-
   const reviewsScrollRef = useRef<HTMLDivElement>(null)
 
   const scrollReviews = (direction: "left" | "right") => {
@@ -259,16 +169,6 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
       })
     }
   }
-
-  const depositVal = product.securityDeposit > 0
-    ? product.securityDeposit
-    : product.priceDaily > 3000
-      ? 3500
-      : product.priceDaily > 1500
-        ? 1500
-        : product.priceDaily > 800
-          ? 1000
-          : 500
 
   return (
     <div className="bg-white rounded-3xl border border-[#E5E4E2] shadow-sm p-6 sm:p-8 space-y-6">
@@ -300,49 +200,14 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
           </span>
           <span className="text-xs text-slate-300">|</span>
           <span className="text-xs text-emerald-700 font-semibold">
-            100% Verified Rentals
+            Rental listing
           </span>
         </div>
 
-        {/* REAL-TIME Live Countdown Deal Banner (Tick-tock every second!) */}
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2 text-emerald-900 font-bold">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-            <span>Lowest Price Live</span>
-          </div>
-          <div className="flex items-center gap-1.5 text-emerald-700 font-mono font-bold text-[11px] sm:text-xs">
-            <Clock className="w-3.5 h-3.5 shrink-0" />
-            <span>
-              Ends in {String(timeLeft.days).padStart(2, "0")}d {String(timeLeft.hours).padStart(2, "0")}h {String(timeLeft.minutes).padStart(2, "0")}m {String(timeLeft.seconds).padStart(2, "0")}s
-            </span>
-          </div>
-        </div>
-
-        {/* E-Commerce Price Block with Strikethrough & Percentage */}
-        <div className="space-y-1 pt-1">
-          <div className="flex items-baseline gap-2.5 flex-wrap">
-            <span className="text-xs font-black text-emerald-700 bg-emerald-100/90 px-2 py-0.5 rounded">
-              ↓ {discount}%
-            </span>
-            <span className="text-base text-slate-400 line-through font-medium">
-              ₹{mrp}
-            </span>
-            <span className="text-3xl sm:text-4xl font-black text-slate-900 tracking-tight">
-              ₹{product.priceDaily.toLocaleString()}
-            </span>
-            <span className="text-xs font-bold text-slate-500">/ day</span>
-          </div>
-
-          {/* Automatic promo discount applied note */}
-          <div className="flex items-center gap-1.5 text-xs text-emerald-700 font-bold pt-0.5">
-            <Tag className="w-3.5 h-3.5" />
-            <span>₹27 welcome discount applied automatically at booking</span>
-          </div>
-
-          <p className="text-[10px] text-slate-400 font-medium">
-            *Prices include routine sanitization, calibration check & standard servicing taxes.
-          </p>
-        </div>
+        <p className="text-3xl font-bold text-slate-950">₹{product.priceDaily.toLocaleString("en-IN")}
+          <span className="text-sm font-normal text-slate-600"> / day</span>
+        </p>
+        <p className="text-sm text-slate-600">Saturday and Sunday rates include a 20% weekend surcharge.</p>
       </div>
 
       <hr className="border-slate-200/80" />
@@ -357,12 +222,12 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
               Configure Rental
             </h3>
             <p className="text-xs text-slate-400">
-              Select pick-up and return dates for instant availability.
+              Choose dates for a quote. Stock is checked at checkout.
             </p>
           </div>
           <span className="text-xs font-bold text-emerald-700 flex items-center gap-1 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            {product.totalStock} units available
+            {product.totalStock} units in inventory
           </span>
         </div>
 
@@ -422,22 +287,29 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
           </div>
           <div className="flex justify-between text-slate-600">
             <span>Base Daily Price:</span>
-            <span className="font-medium text-slate-900">₹{product.priceDaily.toLocaleString()} × {days} days</span>
+            <span className="font-medium text-slate-900">₹{rate.toLocaleString()} × {days} days</span>
           </div>
           <div className="border-t border-slate-200 pt-2 flex justify-between items-baseline">
-            <span className="font-extrabold text-slate-900 text-sm">Total Estimate:</span>
+            <span className="font-semibold text-slate-900 text-sm">Rental subtotal</span>
             <span className="text-xl font-black text-[#6F4E37]">₹{totalPrice.toLocaleString()}</span>
           </div>
         </div>
 
-        {/* Dual Primary Action Buttons */}
+        {rent && <dl className="grid grid-cols-[1fr_auto] gap-2 text-sm text-slate-700">
+          <dt>Weekend surcharge included</dt><dd>₹{rent.weekendSurcharge}</dd>
+          <dt>Refundable deposit</dt><dd>₹{depositVal}</dd>
+          <dt>Tax</dt><dd>₹{estimate.tax}</dd>
+          <dt className="font-bold">Estimate before delivery</dt><dd className="font-bold">₹{estimate.total}</dd>
+        </dl>}
+        {days > 0 && !rent && <p role="alert">Choose between {minDays} and {maxDays} rental days.</p>}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
           <Button
             size="lg"
             variant="outline"
-            className="w-full h-12 text-xs sm:text-sm font-extrabold rounded-xl border-2 border-slate-900 text-slate-900 hover:bg-slate-100 cursor-pointer shadow-xs active:scale-98"
+            className="w-full h-12 text-xs sm:text-sm font-extrabold rounded-xl rk-secondary cursor-pointer shadow-xs active:scale-98"
             onClick={handleAddToCart}
-            disabled={isPending || product.totalStock === 0}
+            disabled={!rent || !product.totalStock || isPending || product.totalStock === 0}
           >
             {isPending ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
@@ -449,22 +321,22 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
 
           <Button
             size="lg"
-            className="w-full h-12 text-xs sm:text-sm font-black rounded-xl bg-[#FFC200] hover:bg-[#F2B600] border-2 border-[#E5A800] text-[#1E1E1E] cursor-pointer shadow-xs hover:shadow-md active:scale-98"
+            className="w-full h-12 text-xs sm:text-sm font-bold rounded-xl cursor-pointer shadow-xs hover:shadow-md active:scale-98"
             onClick={handleInstantRent}
-            disabled={isPending || product.totalStock === 0}
+            disabled={!rent || !product.totalStock || isPending || product.totalStock === 0}
           >
             {isPending ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             ) : (
-              <Zap className="w-4 h-4 mr-2 fill-current text-slate-900" />
+              <Zap className="w-4 h-4 mr-2 fill-current" />
             )}
-            <span>Instant Rent Now</span>
+            <span>Rent now</span>
           </Button>
         </div>
 
         <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400 font-medium pt-1">
           <Lock className="w-3 h-3 text-slate-400" />
-          <span>100% Secure Encrypted Transaction • Zero Hidden Fees</span>
+          <span>Review the full total before payment</span>
         </div>
       </div>
 
@@ -474,24 +346,6 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
       {/* 3. SPECIAL OFFERS & RENTAL PERKS                         */}
       {/* ======================================================== */}
       <div className="space-y-3">
-        <h3 className="font-extrabold text-[#6F4E37] text-sm flex items-center gap-2">
-          <Percent className="w-4 h-4 text-[#C5A880]" /> Special Offers & Rental Perks
-        </h3>
-        <div className="space-y-2.5 text-xs">
-          <div className="flex gap-2.5 items-start">
-            <Award className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-bold text-slate-900">First Rent Offer:</span> Get 10% instant discount on your first rental quotation with coupon code <code className="bg-slate-100 px-1.5 py-0.5 rounded text-[#6F4E37] font-bold">WELCOME10</code>.
-            </div>
-          </div>
-          <div className="flex gap-2.5 items-start">
-            <Info className="w-4 h-4 text-[#C5A880] shrink-0 mt-0.5" />
-            <div>
-              <span className="font-bold text-slate-900">Zero Liability Option:</span> Add comprehensive damage protection for zero-worry usage during active events.
-            </div>
-          </div>
-        </div>
-
         {/* Stain & Damage Protection Trigger */}
         <div className="pt-2">
           <StainDamagePolicy
@@ -664,30 +518,15 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
                 Very Good
               </span>
               <span className="text-slate-400 text-xs">
-                based on {reviewsCount} ratings by Verified Buyers
+                based on {reviewsCount} ratings by renters
               </span>
-            </div>
-
-            {/* Sub-ratings Pills Strip (Flipkart Screenshot 3) */}
-            <div className="flex flex-wrap gap-2">
-              {subRatings.map((sub, idx) => (
-                <div
-                  key={idx}
-                  className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-800 text-[11px] font-semibold px-2.5 py-1 rounded-full border border-slate-200"
-                >
-                  <span className="text-slate-600">{sub.label}</span>
-                  <span className="font-bold flex items-center gap-0.5 text-slate-900">
-                    {sub.score} <Star className="w-2.5 h-2.5 text-emerald-600 fill-current" />
-                  </span>
-                </div>
-              ))}
             </div>
 
             {/* Verified Customer Reviews Horizontal Slider matching Screenshot 3 & 4 */}
             <div className="relative pt-1">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  Verified Customer Experiences
+                  Customer experiences
                 </span>
                 <div className="flex items-center gap-1">
                   <button
@@ -735,6 +574,7 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
                         <p className="text-[11px] text-slate-700 font-medium leading-relaxed line-clamp-3">
                           &ldquo;{rev.comment}&rdquo;
                         </p>
+                  {rev.vendorReply && <p className="mt-2 border-l-2 border-[#C5A880] pl-3 text-sm break-words"><strong>Seller reply</strong> {rev.vendorReply}</p>}
                       </div>
 
                       <div className="pt-2.5 mt-2 border-t border-slate-200/60 flex items-center justify-between text-xs">
@@ -785,7 +625,7 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
               <div>
                 <h3 className="text-lg font-black text-slate-900">All Customer Reviews</h3>
                 <p className="text-xs text-slate-500">
-                  {reviewsCount} verified customer ratings for {product.name}
+                  {reviewsCount} customer ratings for {product.name}
                 </p>
               </div>
               <button
@@ -814,6 +654,7 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
                     </span>
                   </div>
                   <p className="text-xs text-slate-700 leading-relaxed">&ldquo;{rev.comment}&rdquo;</p>
+                  {rev.vendorReply && <p className="mt-2 border-l-2 border-[#C5A880] pl-3 text-sm break-words"><strong>Seller reply</strong> {rev.vendorReply}</p>}
                 </div>
               ))}
             </div>
@@ -821,7 +662,7 @@ export function ProductUnifiedDetailCard({ product, isWishlisted }: ProductUnifi
             <div className="p-4 bg-slate-50 border-t border-slate-100 text-right">
               <button
                 onClick={() => setShowAllReviewsModal(false)}
-                className="px-5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-black cursor-pointer"
+                className="px-5 py-2 rounded-xl btn-beast text-xs font-bold"
               >
                 Close
               </button>

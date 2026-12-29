@@ -1,8 +1,10 @@
 'use client'
 
+import { useHydrated } from "@/lib/use-hydrated"
 import React, { useState, useMemo, useEffect } from "react"
 import { createPortal } from "react-dom"
 import Image from "next/image"
+import { isDisplayImage } from "@/lib/listing-image"
 import { WishlistButton } from "@/components/wishlist-button"
 import {
   Share2,
@@ -32,124 +34,16 @@ export function ProductImageGallery({
   productId,
   productName,
   categoryName,
-  categorySlug = "",
   mainImage,
   galleryImages = [],
   isWishlisted
 }: ProductImageGalleryProps) {
-  const [mounted, setMounted] = useState(false)
+  const mounted = useHydrated()
 
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  // Build a distinct 4-6 image gallery accurately matched to product and category
   const allImages = useMemo(() => {
-    const list: string[] = []
-    const text = `${productName} ${categoryName} ${categorySlug}`.toLowerCase()
-
-    // Filter out mismatched fallback images (e.g., laptop for fitness gear)
-    const isFitness =
-      text.includes("fitness") ||
-      text.includes("kettlebell") ||
-      text.includes("dumbbell") ||
-      text.includes("treadmill") ||
-      text.includes("gym") ||
-      text.includes("workout")
-
-    const isLaptopImage = (img: string | null | undefined) =>
-      Boolean(img && (img.includes("1517336714731") || img.includes("laptop") || img.includes("computer")))
-
-    if (mainImage && mainImage.startsWith("http") && !(isFitness && isLaptopImage(mainImage))) {
-      list.push(mainImage)
-    }
-
-    if (Array.isArray(galleryImages)) {
-      galleryImages.forEach((img) => {
-        if (img && img.startsWith("http") && !list.includes(img) && !(isFitness && isLaptopImage(img))) {
-          list.push(img)
-        }
-      })
-    }
-
-    // Category-specific high-resolution complementary angles
-    let categoryAngles: string[] = []
-
-    if (isFitness) {
-      categoryAngles = [
-        "https://images.unsplash.com/photo-1583454110551-21f2fa2afe61?auto=format&fit=crop&q=80&w=1000", // Kettlebells in gym
-        "https://images.unsplash.com/photo-1586401100295-7a8096fd231a?auto=format&fit=crop&q=80&w=1000", // Adjustable Kettlebell Set
-        "https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=1000", // Workout weight plates
-        "https://images.unsplash.com/photo-1518622358385-8ea7d0794bf6?auto=format&fit=crop&q=80&w=1000"  // Gym training equipment
-      ]
-    } else if (text.includes("camera") || text.includes("lens") || text.includes("dslr") || text.includes("sony") || text.includes("canon")) {
-      categoryAngles = [
-        "https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1617005082133-548c4dd27f35?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1607462109225-6b64ae2dd3cb?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1502920917128-1aa500764cbd?auto=format&fit=crop&q=80&w=1000"
-      ]
-    } else if (text.includes("tool") || text.includes("grinder") || text.includes("heavy") || text.includes("drill")) {
-      categoryAngles = [
-        "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1572981779307-38b8cabb2407?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1530124566582-a618bc2615dc?auto=format&fit=crop&q=80&w=1000"
-      ]
-    } else if (text.includes("audio") || text.includes("mic") || text.includes("sound") || text.includes("speaker") || text.includes("dj")) {
-      categoryAngles = [
-        "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1470229722913-7c0e2dbbafd3?auto=format&fit=crop&q=80&w=1000"
-      ]
-    } else if (text.includes("wedding") || text.includes("fashion") || text.includes("wear") || text.includes("saree") || text.includes("lehenga") || text.includes("dress")) {
-      categoryAngles = [
-        "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1583391733956-3750e0ff4e8b?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1617627143750-d86bc21e42bb?auto=format&fit=crop&q=80&w=1000"
-      ]
-    } else if (text.includes("chair") || text.includes("desk") || text.includes("furniture") || text.includes("sofa")) {
-      categoryAngles = [
-        "https://images.unsplash.com/photo-1580481072645-022f9a6dbf27?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1505797149-43b0069ec26b?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1589384267710-7a259678a59a?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1595515106969-1ce29566ff1c?auto=format&fit=crop&q=80&w=1000"
-      ]
-    } else if (text.includes("game") || text.includes("console") || text.includes("ps5") || text.includes("vr")) {
-      categoryAngles = [
-        "https://images.unsplash.com/photo-1606813907291-d86efa9b94db?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1622979135225-d2ba269cf1ac?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&q=80&w=1000"
-      ]
-    } else if (text.includes("tent") || text.includes("camp") || text.includes("outdoor")) {
-      categoryAngles = [
-        "https://images.unsplash.com/photo-1510312305653-8ed496efae75?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1517824806704-9040b037703b?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1555244162-803834f70033?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&q=80&w=1000"
-      ]
-    } else {
-      categoryAngles = [
-        "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1611186871348-b1ce696e52c9?auto=format&fit=crop&q=80&w=1000",
-        "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&q=80&w=1000"
-      ]
-    }
-
-    // Populate up to 4-6 photos
-    for (const angle of categoryAngles) {
-      if (!list.includes(angle)) {
-        list.push(angle)
-      }
-      if (list.length >= 4) break
-    }
-
-    return list
-  }, [mainImage, galleryImages, categorySlug, categoryName, productName])
+    const photos = [mainImage, ...galleryImages].filter((img): img is string => !!img && isDisplayImage(img))
+    return photos.length ? Array.from(new Set(photos)) : ["/icon.svg"]
+  }, [mainImage, galleryImages])
 
   const [activeIndex, setActiveIndex] = useState(0)
   const [viewMode, setViewMode] = useState<"featured" | "grid">("featured")
@@ -210,11 +104,11 @@ export function ProductImageGallery({
     <div className="space-y-4 select-none">
 
       {/* ========================================================= */}
-      {/* 1. VIEW MODE SWITCHER (Featured View vs All Angles Grid)  */}
+      {/* 1. VIEW MODE SWITCHER (Featured View vs Grid)  */}
       {/* ========================================================= */}
-      <div className="flex items-center justify-between pb-1">
+      {allImages.length > 1 && <div className="flex items-center justify-between pb-1">
         <span className="text-[11px] font-bold text-[#8D7B68] uppercase tracking-wider">
-          Product Gallery ({allImages.length} Angles)
+          Product gallery ({allImages.length})
         </span>
         <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200 shadow-2xs">
           <button
@@ -237,10 +131,10 @@ export function ProductImageGallery({
             }`}
           >
             <LayoutGrid className="w-3.5 h-3.5" />
-            <span>All Angles Grid</span>
+            <span>Grid</span>
           </button>
         </div>
-      </div>
+      </div>}
 
       {/* ========================================================= */}
       {/* 2. MAIN SHOWCASE VIEW                                     */}
@@ -260,7 +154,7 @@ export function ProductImageGallery({
             />
 
             {/* Category Pill Tag */}
-            <Badge className="absolute top-4 left-4 bg-[#0F1A36]/90 backdrop-blur-md text-[#C5A880] border border-[#C5A880]/30 shadow-xs font-sans text-[10px] font-black uppercase tracking-wider px-3 py-1 pointer-events-none">
+            <Badge className="absolute top-4 left-4 max-w-[28%] block truncate bg-[#0F1A36]/90 backdrop-blur-md text-[#C5A880] border border-[#C5A880]/30 shadow-xs font-sans text-[10px] font-black uppercase tracking-wider px-3 py-1 pointer-events-none">
               {categoryName || "Rental Item"}
             </Badge>
 
@@ -317,7 +211,7 @@ export function ProductImageGallery({
           </div>
 
           {/* Interactive Thumbnails Row (All Photos are Showing Here!) */}
-          <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-2.5">
+          {allImages.length > 1 && <div className="grid grid-cols-4 sm:grid-cols-5 md:grid-cols-6 gap-2.5">
             {allImages.map((img, idx) => {
               const isSelected = idx === activeIndex
               return (
@@ -344,7 +238,7 @@ export function ProductImageGallery({
                 </button>
               )
             })}
-          </div>
+          </div>}
         </div>
       ) : (
         /* ========================================================= */
@@ -385,10 +279,10 @@ export function ProductImageGallery({
           </div>
           <div>
             <h4 className="font-extrabold text-[#6F4E37] text-[11px] uppercase tracking-wide">
-              100% Quality Certified
+              Refundable deposit
             </h4>
-            <p className="text-[10px] text-[#8D7B68] font-medium leading-tight">
-              Function-tested, calibrated, and sanitization sealed before dispatch.
+            <p className="text-xs text-slate-600 leading-snug">
+              Review the deposit in your quote before checkout.
             </p>
           </div>
         </div>
@@ -399,10 +293,10 @@ export function ProductImageGallery({
           </div>
           <div>
             <h4 className="font-extrabold text-[#6F4E37] text-[11px] uppercase tracking-wide">
-              Express Doorstep Delivery
+              Local delivery
             </h4>
-            <p className="text-[10px] text-[#8D7B68] font-medium leading-tight">
-              Guaranteed arrival on your booking date with reverse return pickup.
+            <p className="text-xs text-slate-600 leading-snug">
+              Add an address in Ahmedabad or Gandhinagar to check your delivery fee.
             </p>
           </div>
         </div>

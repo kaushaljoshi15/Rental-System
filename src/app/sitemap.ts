@@ -7,7 +7,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = "https://www.rentkart.shop"
 
   // Fetch only approved and rentable products from database to index them dynamically
-  let products: any[] = []
+  let products: { id: string; updatedAt: Date }[] = []
   try {
     // Use prismaRetry to handle transient DB connection drops or serverless cold starts (Neon sleep)
     products = await prismaRetry(() =>
@@ -15,6 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         where: {
           isApproved: true,
           isRentable: true,
+          OR: [{ vendorId: null }, { vendor: { isVerifiedVendor: true } }],
         },
         select: {
           id: true,
@@ -22,8 +23,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         },
       })
     )
-  } catch (e) {
-    console.error("Error fetching products for sitemap.ts:", e)
+  } catch {
+    console.error("Could not load sitemap products.")
   }
 
   const productUrls = products.map((product) => ({

@@ -6,13 +6,24 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { askSupportBot } from "@/actions/support"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import { usePathname, useSearchParams } from "next/navigation"
 
 interface Message {
   id: string;
   sender: "bot" | "user";
   text: string;
+}
+
+const customerSupportTabs = ["profile", "account", "addresses", "wallet", "saved-cards", "saved-upi", "gift-cards"]
+
+export function MobileSupportButton({ tab }: { tab: string }) {
+  if (!customerSupportTabs.includes(tab)) return null
+  return (
+    <button className="shop-action mobile-action ml-auto" aria-label="Open support"
+      onClick={() => window.dispatchEvent(new Event("open-support-bot"))}>
+      <MessageSquare size={18} />
+    </button>
+  )
 }
 
 export function SupportBot() {
@@ -30,8 +41,7 @@ export function SupportBot() {
     
     // For customers, check if they are on the homepage and active tab is settings/profile/account related
     if (pathname === "/") {
-      const allowedTabs = ["profile", "account", "addresses", "wallet", "saved-cards", "saved-upi", "gift-cards"];
-      return allowedTabs.includes(tab || "");
+      return customerSupportTabs.includes(tab || "")
     }
     
     return false;
@@ -183,12 +193,10 @@ export function SupportBot() {
   if (!showSupportBot) return null;
 
   return (
-    <div className="fixed bottom-[98px] sm:bottom-6 right-4 sm:right-6 z-50">
+    <div className="fixed bottom-[calc(98px+env(safe-area-inset-bottom))] md:bottom-6 right-4 sm:right-6 z-50">
       
-      {/* Floating Chat Icon Button */}
-      {/* Floating Chat Icon Button */}
       {!isOpen && (
-        <div className="relative h-20 w-20 flex items-center justify-center select-none animate-seesaw">
+        <div className={`relative h-20 w-20 ${pathname === "/" ? "hidden md:flex" : "flex"} items-center justify-center select-none animate-seesaw`}>
           
           {/* Curved Capsule Text Badge */}
           <div className="absolute inset-0 pointer-events-none">
@@ -215,6 +223,7 @@ export function SupportBot() {
           </div>
 
           <Button 
+            aria-label="Open support"
             onClick={() => setIsOpen(true)}
             className="h-14 w-14 rounded-full bg-[#0F1A36] hover:bg-[#16254c] text-[#C5A880] shadow-xl shadow-[#0F1A36]/30 hover:scale-105 transition-all duration-300 flex items-center justify-center p-0 border-2 border-[#C5A880] cursor-pointer shrink-0 relative z-10"
           >
@@ -225,7 +234,7 @@ export function SupportBot() {
 
       {/* Floating Chat Panel Widget */}
       {isOpen && (
-        <Card className="w-[calc(100vw-2rem)] sm:w-96 h-[480px] border-slate-200 shadow-2xl flex flex-col bg-white overflow-hidden rounded-2xl animate-in slide-in-from-bottom-6 fade-in duration-300">
+        <Card className="w-[calc(100vw-2rem)] sm:w-96 h-[480px] max-h-[calc(100dvh-120px-env(safe-area-inset-bottom))] border-slate-200 shadow-2xl flex flex-col bg-white overflow-hidden rounded-2xl animate-in slide-in-from-bottom-6 fade-in duration-300">
           
           {/* Header */}
           <div className="bg-slate-900 p-4 flex justify-between items-center text-white shrink-0 border-b border-slate-800 shadow-xs">
@@ -243,6 +252,7 @@ export function SupportBot() {
             </div>
             <Button 
               variant="ghost" 
+              aria-label="Close support"
               onClick={() => setIsOpen(false)}
               className="text-slate-400 hover:text-white hover:bg-slate-850 h-8 w-8 p-0 rounded-lg cursor-pointer"
             >
