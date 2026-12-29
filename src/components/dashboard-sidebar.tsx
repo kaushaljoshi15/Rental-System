@@ -1,26 +1,13 @@
 'use client'
 
+import { useState } from "react"
+import { Menu, X, Mail } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { cn } from "@/lib/utils"
 import { 
-  LayoutDashboard,
-  Users,
-  Package,
-  ShoppingCart,
-  BarChart3,
-  Settings,
-  UserPlus,
-  Store,
-  Plus,
-  History,
-  FileText,
-  Search,
-  Calendar,
-  DollarSign,
-  Star,
-  LogOut
-} from "lucide-react"
+LayoutDashboard, Users, Package, ShoppingCart, BarChart3, Settings, UserPlus, Store, Plus, History, Search, Calendar, DollarSign, Star, LogOut
+ } from "lucide-react"
 import { useSession, signOut } from "next-auth/react"
 
 interface SidebarItem {
@@ -36,7 +23,8 @@ interface DashboardSidebarProps {
 export function DashboardSidebar({ role }: DashboardSidebarProps) {
   const pathname = usePathname()
   const { data: session } = useSession()
-  const isMasterAdmin = session?.user?.email?.toLowerCase() === "joshikaushald1596@gmail.com"
+  const [open, setOpen] = useState(false)
+  const isMasterAdmin = session?.user?.isMasterAdmin
 
   const adminItems: SidebarItem[] = [
     { title: "Dashboard", href: "/dashboard/admin", icon: <LayoutDashboard className="w-5 h-5" /> },
@@ -44,6 +32,7 @@ export function DashboardSidebar({ role }: DashboardSidebarProps) {
     { title: "Products", href: "/dashboard/admin/products", icon: <Package className="w-5 h-5" /> },
     { title: "Orders", href: "/dashboard/admin/orders", icon: <ShoppingCart className="w-5 h-5" /> },
     { title: "Reports", href: "/dashboard/admin/reports", icon: <BarChart3 className="w-5 h-5" /> },
+    { title: "Support", href: "/dashboard/admin/support", icon: <Mail className="w-5 h-5" /> },
     ...(isMasterAdmin ? [{ title: "Create Admin", href: "/dashboard/admin/create-admin", icon: <UserPlus className="w-5 h-5" /> }] : []),
     { title: "Settings", href: "/dashboard/admin/settings", icon: <Settings className="w-5 h-5" /> },
   ]
@@ -70,10 +59,16 @@ export function DashboardSidebar({ role }: DashboardSidebarProps) {
   const items = role === "ADMIN" ? adminItems : role === "VENDOR" ? vendorItems : customerItems
 
   return (
-    <aside className="fixed left-0 top-0 z-40 h-screen w-64 border-r border-slate-800 bg-[#0F172A] text-slate-200 transition-transform">
+    <>
+      <button type="button" aria-controls="portal-sidebar" aria-expanded={open} aria-label={open ? "Close navigation" : "Open navigation"}
+        onClick={() => setOpen(!open)} className="lg:hidden fixed top-3 left-3 z-[65] rounded-xl p-3 bg-slate-900 text-white">
+        {open ? <X size={20} /> : <Menu size={20} />}
+      </button>
+      {open && <button aria-label="Dismiss navigation" onClick={() => setOpen(false)} className="lg:hidden fixed inset-0 z-[55] bg-black/40" />}
+      <aside id="portal-sidebar" className={cn("fixed left-0 top-0 z-[60] h-dvh w-64 overflow-y-auto border-r border-slate-800 bg-[#0F172A] text-slate-200 lg:block", !open && "hidden")}>
       <div className="flex h-full flex-col">
         {/* Logo/Header */}
-        <div className="flex h-16 items-center gap-3 border-b border-slate-800 px-6">
+        <div className="flex h-16 items-center gap-3 pl-16 lg:pl-6 border-b border-slate-800 px-6">
           <div className="p-2 rounded-lg shadow-md shrink-0 bg-[#C5A880] text-[#0F172A]">
             {role === "ADMIN" && <Settings className="w-5 h-5" />}
             {role === "VENDOR" && <Store className="w-5 h-5" />}
@@ -99,7 +94,7 @@ export function DashboardSidebar({ role }: DashboardSidebarProps) {
             return (
               <Link
                 key={item.href}
-                href={item.href}
+                href={item.href} onClick={() => setOpen(false)}
                 className={cn(
                   "group flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-[11px] font-bold uppercase tracking-wider transition-all duration-200",
                   isActive
@@ -130,6 +125,7 @@ export function DashboardSidebar({ role }: DashboardSidebarProps) {
           </button>
         </div>
       </div>
-    </aside>
+      </aside>
+    </>
   )
 }

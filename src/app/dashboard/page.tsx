@@ -9,6 +9,7 @@ export default async function DashboardRedirect() {
   }
 
   const role = (session.user as { role?: string }).role || "CUSTOMER";
+  if (role === "DRIVER") redirect("/driver/dashboard");
   if (role === "VENDOR") {
     redirect("/dashboard/vendor");
   } else if (role === "ADMIN") {

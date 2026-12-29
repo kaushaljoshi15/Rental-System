@@ -20,7 +20,7 @@ export default async function VendorDashboardPage() {
   }
 
   const now = new Date()
-  const sevenDaysLater = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+  const sevenDaysLater = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
 
   // Fetch all dashboard data in parallel to achieve maximum page render speed!
   const [
@@ -219,7 +219,7 @@ export default async function VendorDashboardPage() {
 
   // Dynamic Daily Data (last 30 days)
   const dailyData: Array<{ name: string; revenue: number }> = []
-  const nowTime = Date.now()
+  const nowTime = now.getTime()
   for (let i = 29; i >= 0; i--) {
     const d = new Date(nowTime - i * 24 * 60 * 60 * 1000)
     const name = d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' })

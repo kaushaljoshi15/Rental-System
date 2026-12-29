@@ -1,42 +1,18 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import { useHydrated } from "@/lib/use-hydrated"
+import { useRouter } from "next/navigation"
+import { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useVendor } from '@/components/vendor-context'
 import { useSession } from 'next-auth/react'
 import { 
-  TrendingUp, 
-  Package, 
-  ShoppingCart, 
-  Star, 
-  Plus, 
-  ArrowRight, 
-  AlertTriangle, 
-  Calendar,
-  Clock,
-  ArrowUpRight,
-  TrendingDown,
-  User,
-  BadgeAlert,
-  Award,
-  DollarSign,
-  RefreshCw,
-  Play,
-  CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  Video,
-  BookOpen,
-  Sparkles,
-  HelpCircle,
-  FileText
-} from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+Package, ShoppingCart, Star, ArrowRight, AlertTriangle, Calendar, Clock, ArrowUpRight, Award, DollarSign, RefreshCw, Play, CheckCircle2, ChevronLeft, ChevronRight, Search, Video, BookOpen, Sparkles
+ } from 'lucide-react'
+import { CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { ResponsiveContainer, AreaChart, Area, LineChart, Line, XAxis, YAxis, Tooltip, PieChart, Pie, Cell, Legend } from 'recharts'
+import { ResponsiveContainer, AreaChart, Area, Line, XAxis, YAxis, Tooltip, Legend } from 'recharts'
 import { cn } from '@/lib/utils'
-import { toast } from 'sonner'
 
 interface OrderLine {
   id: string
@@ -96,22 +72,17 @@ export function VendorDashboardClient({
   upcomingReturns,
   revenueTrendData 
 }: VendorDashboardClientProps) {
-  const { t, language, kycVerified } = useVendor()
+  const { t, kycVerified } = useVendor()
   const { data: session } = useSession()
   const userName = session?.user?.name || "Vendor"
 
   // Component States
   const [chartInterval, setChartInterval] = useState<'7d' | '30d' | 'quarterly'>('30d')
-  const [isRefreshing, setIsRefreshing] = useState(false)
-  const [dateRangeText, setDateRangeText] = useState('Jun 1 - Jun 30, 2026')
+  const [isRefreshing, startRefresh] = useTransition()
   const [dashboardLookup, setDashboardLookup] = useState('')
   const [onboardingSlide, setOnboardingSlide] = useState(0)
   const [quickTipSlide, setQuickTipSlide] = useState(0)
-  const [mounted, setMounted] = useState(false)
-
-  useEffect(() => {
-    setMounted(true)
-  }, [])
+  const mounted = useHydrated()
 
   // Quick Tips Slider Data
   const quickTips = [
@@ -147,31 +118,9 @@ export function VendorDashboardClient({
   ]
 
   // Data Refresh handler
-  const handleDataRefresh = () => {
-    setIsRefreshing(true)
-    setTimeout(() => {
-      setIsRefreshing(false)
-      toast.success("Dashboard metrics and revenue statements updated successfully.")
-    }, 800)
-  }
-
-  // Sync date range label with toggles
-  useEffect(() => {
-    const today = new Date()
-    if (chartInterval === '7d') {
-      const start = new Date()
-      start.setDate(today.getDate() - 6)
-      setDateRangeText(`${start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${today.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`)
-    } else if (chartInterval === '30d') {
-      const start = new Date()
-      start.setDate(today.getDate() - 29)
-      setDateRangeText(`${start.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} - ${today.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`)
-    } else {
-      const start = new Date()
-      start.setMonth(today.getMonth() - 3)
-      setDateRangeText(`${start.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })} - ${today.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}`)
-    }
-  }, [chartInterval])
+  const router = useRouter()
+  const handleDataRefresh = () => startRefresh(() => router.refresh())
+  const dateRangeText = chartInterval === "7d" ? "Last 7 days" : chartInterval === "30d" ? "Last 30 days" : "Last quarter"
 
   // Chart source computation with isolated safe checkpoints
   const getChartData = () => {

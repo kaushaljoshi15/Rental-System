@@ -1,17 +1,12 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import { useState } from 'react'
+import { replyToReview } from "@/actions/vendor-actions"
 import { useVendor } from '@/components/vendor-context'
 import { 
-  Star, 
-  MessageSquare, 
-  CheckCircle2, 
-  Filter, 
-  Reply,
-  User,
-  ShieldCheck
-} from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+Star, Reply, ShieldCheck
+ } from 'lucide-react'
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -20,6 +15,7 @@ interface Review {
   id: string
   rating: number
   comment: string
+  vendorReply: string | null
   isVerified: boolean
   createdAt: string
   product: {
@@ -28,7 +24,6 @@ interface Review {
   }
   user: {
     name: string
-    email: string
   }
 }
 
@@ -43,34 +38,23 @@ interface ReviewsClientProps {
 }
 
 export function ReviewsClient({ products, reviews }: ReviewsClientProps) {
-  const { t, language } = useVendor()
+  const { t } = useVendor()
 
   // Filter States
   const [filterRating, setFilterRating] = useState<string>('ALL')
   const [filterProduct, setFilterProduct] = useState<string>('ALL')
 
   // Inline Reply states
-  const [replies, setReplies] = useState<Record<string, string>>({})
+  const [replies, setReplies] = useState<Record<string, string>>(() =>
+    Object.fromEntries(reviews.map(review => [review.id, review.vendorReply || ""])))
   const [replyInput, setReplyInput] = useState<Record<string, string>>({})
   const [activeReplyId, setActiveReplyId] = useState<string | null>(null)
 
   // Load saved replies on mount
-  useEffect(() => {
-    const savedReplies = localStorage.getItem('vendor_review_replies')
-    if (savedReplies) {
-      try {
-        setReplies(JSON.parse(savedReplies))
-      } catch (e) {
-        console.log("Failed to load replies", e)
-      }
-    }
-  }, [])
-
-  // Calculate Average Rating stats
   const totalReviews = reviews.length
   const avgRating = totalReviews > 0 
     ? Number((reviews.reduce((sum, r) => sum + r.rating, 0) / totalReviews).toFixed(1))
-    : 4.8
+    : 0
 
   const countByStars = (stars: number) => {
     return reviews.filter(r => r.rating === stars).length
@@ -84,20 +68,16 @@ export function ReviewsClient({ products, reviews }: ReviewsClientProps) {
   })
 
   // Submit reply action
-  const handleSubmitReply = (reviewId: string) => {
+  const handleSubmitReply = async (reviewId: string) => {
     const text = replyInput[reviewId]
     if (!text || !text.trim()) {
       toast.error("Reply text cannot be empty.")
       return
     }
 
-    const updatedReplies = {
-      ...replies,
-      [reviewId]: text.trim()
-    }
-
-    setReplies(updatedReplies)
-    localStorage.setItem('vendor_review_replies', JSON.stringify(updatedReplies))
+    const result = await replyToReview(reviewId, text)
+    if (!result.success) return toast.error(result.message)
+    setReplies(current => ({ ...current, [reviewId]: text.trim() }))
     setActiveReplyId(null)
     toast.success("Reply submitted successfully.")
   }
@@ -226,14 +206,14 @@ export function ReviewsClient({ products, reviews }: ReviewsClientProps) {
                         size="sm"
                         className="text-amber-600 hover:text-amber-700 font-extrabold text-[10px] p-0 h-auto hover:bg-transparent"
                       >
-                        <Reply className="w-3.5 h-3.5 mr-1" /> Reply to Comment
+                        <Reply className="w-3.5 h-3.5 mr-1" /> Reply publicly
                       </Button>
                     )}
 
                     {activeReplyId === rev.id && (
                       <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-900 animate-in slide-in-from-top-2 duration-150">
                         <textarea
-                          value={replyInput[rev.id] || ''}
+                          maxLength={1000} aria-label="Public reply. Avoid sharing personal information." value={replyInput[rev.id] || ''}
                           onChange={(e) => setReplyInput({ ...replyInput, [rev.id]: e.target.value })}
                           placeholder="Type your reply to this customer..."
                           className="w-full min-h-[60px] p-3.5 rounded-xl border-none bg-slate-50 dark:bg-slate-900 text-xs font-semibold outline-none focus:ring-2 focus:ring-amber-500/50"

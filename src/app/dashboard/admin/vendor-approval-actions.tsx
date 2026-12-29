@@ -1,10 +1,10 @@
 'use client'
 
 import { useState, useTransition } from "react"
-import { approveVendor, rejectVendor } from "@/actions/admin"
+import { approveVendor, rejectVendor, getVendorVerification } from "@/actions/admin"
 import { Button } from "@/components/ui/button"
 import { toast } from "sonner"
-import { Check, X, Eye, ShieldAlert, Landmark, Signature, FileText, User, Phone, MapPin, Store } from "lucide-react"
+import { Check, X, Eye, Landmark, Signature, FileText, User, Phone, MapPin, Store } from "lucide-react"
 
 interface VendorApprovalActionsProps {
   vendor: {
@@ -12,27 +12,28 @@ interface VendorApprovalActionsProps {
     name: string
     email: string
     companyName: string | null
-    gstin: string | null
-    address: string | null
-    phoneNumber: string | null
-    aadhaarNumber: string | null
-    panNumber: string | null
-    kycDocUrl: string | null
-    signature: string | null
-    bankDetails: string | null
   }
 }
 
 export function VendorApprovalActions({ vendor }: VendorApprovalActionsProps) {
   const [isPending, startTransition] = useTransition()
-  const [isOpen, setIsOpen] = useState(false)
+  const [details, setDetails] = useState<Awaited<ReturnType<typeof getVendorVerification>>>(null)
+  const openVerification = () => startTransition(async () => {
+    try {
+      const result = await getVendorVerification(vendor.id)
+      if (!result) { toast.error("Vendor verification unavailable."); return }
+      setDetails(result)
+    } catch {
+      toast.error("Unable to load vendor verification.")
+    }
+  })
 
   const handleApprove = () => {
     startTransition(async () => {
       const result = await approveVendor(vendor.id)
       if (result.success) {
         toast.success(result.message)
-        setIsOpen(false)
+        setDetails(null)
       } else {
         toast.error(result.message)
       }
@@ -45,7 +46,7 @@ export function VendorApprovalActions({ vendor }: VendorApprovalActionsProps) {
         const result = await rejectVendor(vendor.id)
         if (result.success) {
           toast.success(result.message)
-          setIsOpen(false)
+          setDetails(null)
         } else {
           toast.error(result.message)
         }
@@ -57,7 +58,7 @@ export function VendorApprovalActions({ vendor }: VendorApprovalActionsProps) {
     <>
       <div className="flex gap-2 shrink-0">
         <Button
-          onClick={() => setIsOpen(true)}
+          onClick={openVerification}
           size="sm"
           variant="outline"
           className="text-indigo-600 hover:text-indigo-700 border-indigo-200 hover:bg-indigo-50 font-extrabold text-xs h-8 px-3 rounded-lg flex items-center gap-1 shadow-sm"
@@ -67,7 +68,7 @@ export function VendorApprovalActions({ vendor }: VendorApprovalActionsProps) {
       </div>
 
       {/* KYC / Onboarding Review Details Modal */}
-      {isOpen && (
+      {details && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div 
             className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl p-6 relative animate-in zoom-in-95 duration-200"
@@ -87,7 +88,7 @@ export function VendorApprovalActions({ vendor }: VendorApprovalActionsProps) {
                 </p>
               </div>
               <button 
-                onClick={() => setIsOpen(false)}
+                onClick={() => setDetails(null)}
                 className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-sm font-bold p-1 hover:bg-slate-50 dark:hover:bg-slate-900 rounded-lg"
               >
                 ✕
@@ -109,7 +110,7 @@ export function VendorApprovalActions({ vendor }: VendorApprovalActionsProps) {
                   </div>
                   <div>
                     <span className="text-slate-455 font-bold block">GSTIN Number (Tax ID)</span>
-                    <strong className="text-slate-850 dark:text-slate-200 text-sm uppercase tracking-wide mt-0.5 block">{vendor.gstin || "N/A"}</strong>
+                    <strong className="text-slate-850 dark:text-slate-200 text-sm uppercase tracking-wide mt-0.5 block">{details.gstin || "N/A"}</strong>
                   </div>
                   <div>
                     <span className="text-slate-450 font-bold block">Authorized Representative</span>
@@ -120,13 +121,13 @@ export function VendorApprovalActions({ vendor }: VendorApprovalActionsProps) {
                   <div>
                     <span className="text-slate-450 font-bold block">Primary Phone</span>
                     <strong className="text-slate-850 dark:text-slate-200 mt-0.5 block flex items-center gap-1">
-                      <Phone className="w-3.5 h-3.5 text-slate-400" /> {vendor.phoneNumber || "N/A"}
+                      <Phone className="w-3.5 h-3.5 text-slate-400" /> {details.phoneNumber || "N/A"}
                     </strong>
                   </div>
                   <div className="sm:col-span-2">
                     <span className="text-slate-450 font-bold block">Registered Pickup / Warehouse Address</span>
                     <strong className="text-slate-800 dark:text-slate-250 font-medium mt-1 block flex items-start gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" /> {vendor.address || "N/A"}
+                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" /> {details.address || "N/A"}
                     </strong>
                   </div>
                 </div>
@@ -141,16 +142,16 @@ export function VendorApprovalActions({ vendor }: VendorApprovalActionsProps) {
                   <div className="space-y-2.5 text-xs">
                     <div>
                       <span className="text-slate-450 font-bold">Aadhaar Card Number</span>
-                      <strong className="text-slate-850 dark:text-slate-200 tracking-wider mt-0.5 block">{vendor.aadhaarNumber || "Not Provided"}</strong>
+                      <strong className="text-slate-850 dark:text-slate-200 tracking-wider mt-0.5 block">{details.aadhaarNumber || "Not Provided"}</strong>
                     </div>
                     <div>
                       <span className="text-slate-450 font-bold">PAN Card Number</span>
-                      <strong className="text-slate-850 dark:text-slate-200 uppercase tracking-widest mt-0.5 block">{vendor.panNumber || "Not Provided"}</strong>
+                      <strong className="text-slate-850 dark:text-slate-200 uppercase tracking-widest mt-0.5 block">{details.panNumber || "Not Provided"}</strong>
                     </div>
-                    {vendor.kycDocUrl && (
+                    {details.kycDocUrl && (
                       <div className="pt-1">
                         <a 
-                          href={vendor.kycDocUrl} 
+                          href={details.kycDocUrl}
                           target="_blank" 
                           rel="noreferrer"
                           className="text-[10px] text-indigo-600 hover:text-indigo-700 dark:text-amber-400 font-extrabold uppercase tracking-wider underline flex items-center gap-1"
@@ -171,7 +172,7 @@ export function VendorApprovalActions({ vendor }: VendorApprovalActionsProps) {
                     <div>
                       <span className="text-slate-450 font-bold block">Settlement Details</span>
                       <strong className="text-slate-850 dark:text-slate-200 font-semibold mt-1 block bg-slate-50 dark:bg-slate-900/60 p-2.5 rounded-lg border border-slate-100 dark:border-slate-900">
-                        {vendor.bankDetails || "No bank settlement accounts configured"}
+                        {details.bankDetails || "No bank settlement accounts configured"}
                       </strong>
                     </div>
                   </div>
@@ -184,9 +185,9 @@ export function VendorApprovalActions({ vendor }: VendorApprovalActionsProps) {
                   <Signature className="w-3.5 h-3.5 text-amber-500" /> Authorized e-Signature
                 </h4>
                 <div className="p-3 bg-white dark:bg-slate-950 rounded-lg border border-slate-100 dark:border-slate-900 text-center font-serif text-sm italic text-slate-700 dark:text-slate-350 select-none">
-                  {vendor.signature ? (
+                  {details.signature ? (
                     <div className="space-y-1">
-                      <span className="text-lg font-bold tracking-wide">{vendor.signature}</span>
+                      <span className="text-lg font-bold tracking-wide">{details.signature}</span>
                       <span className="text-[8px] text-slate-400 dark:text-slate-500 font-sans block not-italic uppercase tracking-widest mt-1">
                         Digitally signed & locked for automated invoicing
                       </span>
@@ -201,7 +202,7 @@ export function VendorApprovalActions({ vendor }: VendorApprovalActionsProps) {
             {/* Modal Actions Footer */}
             <div className="flex gap-3 justify-end pt-5 border-t border-slate-100 dark:border-slate-900 mt-6">
               <Button 
-                onClick={() => setIsOpen(false)}
+                onClick={() => setDetails(null)}
                 variant="outline"
                 className="text-xs font-bold border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl h-10 shadow-sm"
               >

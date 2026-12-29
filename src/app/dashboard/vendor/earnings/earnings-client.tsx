@@ -4,16 +4,8 @@ import React, { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { useVendor } from '@/components/vendor-context'
 import { 
-  DollarSign, 
-  TrendingUp, 
-  Clock, 
-  Download, 
-  ArrowUpRight, 
-  ArrowDownRight, 
-  ShieldAlert,
-  Loader2,
-  FileSpreadsheet
-} from 'lucide-react'
+DollarSign, Download, Loader2
+ } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -42,24 +34,22 @@ interface EarningsClientProps {
 }
 
 export function EarningsClient({ stats, transactions, bankDetails }: EarningsClientProps) {
-  const { t, language } = useVendor()
+  const { t } = useVendor()
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
   // Modal open status
   const [modalOpen, setModalOpen] = useState(false)
   const [withdrawAmount, setWithdrawAmount] = useState('')
-  const [bankLast4, setBankLast4] = useState('8920')
 
-  // Simulated chart data
-  const monthlyPayouts = [
-    { name: 'Jan', amount: 15000 },
-    { name: 'Feb', amount: 28000 },
-    { name: 'Mar', amount: 22000 },
-    { name: 'Apr', amount: 31050 },
-    { name: 'May', amount: 48000 },
-    { name: 'Jun', amount: stats.totalEarned || 35000 }
-  ]
+  const monthlyPayouts = Array.from({ length: 6 }, (_, index) => {
+    const now = new Date()
+    const month = new Date(Date.UTC(now.getFullYear(), now.getMonth() - 5 + index, 1))
+    const key = month.toISOString().slice(0, 7)
+    const amount = transactions.filter(row => row.type === "CREDIT" && row.date.startsWith(key))
+      .reduce((sum, row) => sum + row.amount, 0)
+    return { name: month.toLocaleString("en-IN", { month: "short", timeZone: "UTC" }), amount }
+  })
 
   const handleWithdraw = (e: React.FormEvent) => {
     e.preventDefault()
@@ -88,59 +78,14 @@ export function EarningsClient({ stats, transactions, bankDetails }: EarningsCli
     })
   }
 
-  // Simulated GST summary download
-  const handleDownloadGST = () => {
-    const printWindow = window.open('', '_blank')
-    if (!printWindow) return
-
-    const gstHTML = `
-      <html>
-        <head>
-          <title>GST Return Invoice Summary - Q2 2026</title>
-          <style>
-            body { font-family: sans-serif; padding: 40px; color: #333; }
-            .header { border-bottom: 2px solid #eee; padding-bottom: 20px; text-align: center; }
-            table { width: 100%; border-collapse: collapse; margin-top: 30px; }
-            th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
-            th { background-color: #f5f5f5; }
-            .summary { margin-top: 30px; text-align: right; font-size: 16px; font-weight: bold; }
-          </style>
-        </head>
-        <body>
-          <div class="header">
-            <h2>RENTKART VENDOR GST STATEMENT</h2>
-            <p>Quarter: Q2 (April - June 2026)</p>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th>Category</th>
-                <th>Gross Value (₹)</th>
-                <th>CGST (9%)</th>
-                <th>SGST (9%)</th>
-                <th>Total GST Collected (18%)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>DSLR & Camera Equipment Rental</td>
-                <td>₹${Math.round(stats.totalEarned * 0.82).toLocaleString()}</td>
-                <td>₹${Math.round(stats.totalEarned * 0.09).toLocaleString()}</td>
-                <td>₹${Math.round(stats.totalEarned * 0.09).toLocaleString()}</td>
-                <td>₹${Math.round(stats.totalEarned * 0.18).toLocaleString()}</td>
-              </tr>
-            </tbody>
-          </table>
-          <div class="summary">
-            <p>Net Payout Earned: ₹${stats.totalEarned.toLocaleString()}</p>
-            <p>Total Estimated GST liability: ₹${Math.round(stats.totalEarned * 0.18).toLocaleString()}</p>
-          </div>
-        </body>
-      </html>
-    `
-    printWindow.document.write(gstHTML)
-    printWindow.document.close()
-    printWindow.print()
+  const downloadLedger = () => {
+    const rows = transactions.map(t => [t.date, t.type, t.amount].join(","))
+    const url = URL.createObjectURL(new Blob([["Date,Type,INR", ...rows].join("\n")], { type: "text/csv" }))
+    const link = document.createElement("a")
+    link.href = url
+    link.download = "wallet-statement.csv"
+    link.click()
+    URL.revokeObjectURL(url)
   }
 
   return (
@@ -151,17 +96,17 @@ export function EarningsClient({ stats, transactions, bankDetails }: EarningsCli
         <div>
           <h1 className="text-2xl font-black text-slate-900 dark:text-white tracking-tight">{t('earnings')} & Payouts</h1>
           <p className="text-slate-550 dark:text-slate-400 text-xs font-medium mt-1">
-            Track bank payouts, GST logs, and withdrawal status.
+            Track bank payouts, wallet credits, and withdrawal status.
           </p>
         </div>
 
         {/* GST report download */}
         <Button 
-          onClick={handleDownloadGST}
+          onClick={downloadLedger}
           variant="outline" 
           className="text-xs font-bold border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-350 bg-white dark:bg-slate-950 rounded-xl h-10 shadow-sm"
         >
-          <Download className="w-4 h-4 mr-1.5" /> GST Statement
+          <Download className="w-4 h-4 mr-1.5" /> Wallet statement
         </Button>
       </div>
 

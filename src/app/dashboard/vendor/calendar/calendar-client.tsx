@@ -1,19 +1,18 @@
 'use client'
 
-import React, { useState, useTransition, useEffect } from 'react'
+import { useEffectEvent, useState, useTransition, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { useVendor } from '@/components/vendor-context'
 import { 
   ChevronLeft, 
   ChevronRight, 
-  Calendar, 
   CheckCircle2, 
   XCircle, 
   Lock,
   Loader2,
   MousePointerSquareDashed
 } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { createAvailabilityBlock, removeAvailabilityBlock } from '@/actions/vendor-actions'
 import { toast } from 'sonner'
@@ -43,7 +42,7 @@ interface CalendarClientProps {
 }
 
 export function CalendarClient({ products, blocks, bookings }: CalendarClientProps) {
-  const { t, language } = useVendor()
+  const { t } = useVendor()
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
@@ -51,41 +50,13 @@ export function CalendarClient({ products, blocks, bookings }: CalendarClientPro
   const [activeProductId, setActiveProductId] = useState<string>(products[0]?.id || '')
 
   // Current Calendar month state
-  const [currentDate, setCurrentDate] = useState<Date>(new Date(2026, 5, 1)) // Defaults to June 2026 for simulation/mock correctness
+  const [currentDate, setCurrentDate] = useState<Date>(() => new Date())
 
   // Click-and-Drag state variables
   const [isDragging, setIsDragging] = useState(false)
   const [dragStart, setDragStart] = useState<number | null>(null)
   const [dragEnd, setDragEnd] = useState<number | null>(null)
 
-  // Global Mouseup listener to finalize dragging range selections safely
-  useEffect(() => {
-    const handleGlobalMouseUp = () => {
-      if (isDragging) {
-        finalizeDragSelection()
-      }
-    }
-    window.addEventListener('mouseup', handleGlobalMouseUp)
-    return () => window.removeEventListener('mouseup', handleGlobalMouseUp)
-  }, [isDragging, dragStart, dragEnd, activeProductId])
-
-  if (products.length === 0) {
-    return (
-      <Card className="border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 py-20 text-center">
-        <CardContent className="space-y-4">
-          <div className="h-16 w-16 bg-slate-100 dark:bg-slate-900 rounded-full flex items-center justify-center mx-auto">
-            <Calendar className="w-8 h-8 text-slate-400" />
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-slate-550">No Listings in Catalog</h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Add a product first to manage its booking calendar schedule.</p>
-          </div>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  // Month navigation helpers
   const handlePrevMonth = () => {
     setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1))
   }
@@ -156,7 +127,7 @@ export function CalendarClient({ products, blocks, bookings }: CalendarClientPro
     }
   }
 
-  const finalizeDragSelection = () => {
+  const finalizeDragSelection = useEffectEvent(() => {
     setIsDragging(false)
     if (dragStart === null || dragEnd === null) return
 
@@ -193,7 +164,17 @@ export function CalendarClient({ products, blocks, bookings }: CalendarClientPro
       setDragStart(null)
       setDragEnd(null)
     })
-  }
+  })
+
+  useEffect(() => {
+    if (!isDragging) return
+    const finish = () => finalizeDragSelection()
+    window.addEventListener("mouseup", finish)
+    return () => window.removeEventListener("mouseup", finish)
+  }, [isDragging])
+
+  if (!products.length) return <p className="p-8">Add your first product to start managing availability.</p>
+
 
   // Click fallback handler
   const handleCellClick = (dayNum: number, currentState: 'AVAILABLE' | 'BLOCKED' | 'BOOKED') => {

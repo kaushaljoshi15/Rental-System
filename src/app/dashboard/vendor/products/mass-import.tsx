@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from 'react'
 import { Upload, X, Check, FileText, Download, Loader2, AlertCircle } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Card, CardContent, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { toast } from 'sonner'
 import { bulkCreateProducts } from '@/actions/vendor-actions'

@@ -1,38 +1,21 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { useVendor, VendorProvider, Language } from '@/components/vendor-context'
+import { useHydrated } from "@/lib/use-hydrated"
+import { useVendor, VendorProvider, Language, type VendorState } from '@/components/vendor-context'
 import { useTheme } from 'next-themes'
 import { cn } from '@/lib/utils'
 import { 
-  LayoutDashboard, 
-  Package, 
-  ShoppingCart, 
-  Calendar, 
-  DollarSign, 
-  Star, 
-  Settings, 
-  Bell, 
-  Search, 
-  Sun, 
-  Moon, 
-  Globe, 
-  LogOut,
-  UserCheck,
-  Plus,
-  ArrowRight,
-  User,
-  Menu,
-  ChevronLeft
-} from 'lucide-react'
+LayoutDashboard, Package, ShoppingCart, Calendar, DollarSign, Star, Settings, Bell, Search, Sun, Moon, Globe, LogOut, UserCheck, Plus, User, Menu, ChevronLeft
+ } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { signOut } from 'next-auth/react'
 
 interface VendorLayoutClientProps {
   children: React.ReactNode
-  user: {
+  user: VendorState & {
     name: string
     email: string
   }
@@ -41,12 +24,11 @@ interface VendorLayoutClientProps {
 function VendorLayoutContent({ children, user }: VendorLayoutClientProps) {
   const pathname = usePathname()
   const router = useRouter()
-  const { theme, setTheme } = useTheme()
+  const { resolvedTheme, setTheme } = useTheme()
   const { 
     language, 
     setLanguage, 
     t, 
-    searchQuery, 
     setSearchQuery, 
     notifications, 
     markNotificationRead, 
@@ -58,15 +40,10 @@ function VendorLayoutContent({ children, user }: VendorLayoutClientProps) {
   const [langOpen, setLangOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [localSearch, setLocalSearch] = useState('')
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
+  const [collapsed, setIsSidebarCollapsed] = useState(() =>
+    typeof window !== "undefined" && localStorage.getItem("vendor-sidebar-collapsed") === "true")
 
-  // Load from localStorage on mount
-  useEffect(() => {
-    const stored = localStorage.getItem('vendor-sidebar-collapsed')
-    if (stored === 'true') {
-      setIsSidebarCollapsed(true)
-    }
-  }, [])
+  const isSidebarCollapsed = useHydrated() && collapsed
 
   // Save to localStorage when it changes
   const toggleSidebar = () => {
@@ -278,10 +255,12 @@ function VendorLayoutContent({ children, user }: VendorLayoutClientProps) {
             <Button
               variant="ghost"
               size="icon"
-              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+              aria-label="Toggle dark mode"
+              onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}
               className="h-9 w-9 rounded-xl border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-900 transition-all"
             >
-              {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              <Sun className="hidden h-4 w-4 dark:block" />
+              <Moon className="h-4 w-4 dark:hidden" />
             </Button>
 
             {/* Notification Bell Dropdown */}
@@ -315,6 +294,7 @@ function VendorLayoutContent({ children, user }: VendorLayoutClientProps) {
                     )}
                   </div>
                   <div className="max-h-80 overflow-y-auto divide-y divide-slate-150 dark:divide-slate-900">
+                    {!notifications.length && <p className="p-4 text-sm">No notifications yet.</p>}
                     {notifications.map((n) => (
                       <div 
                         key={n.id} 
@@ -324,14 +304,14 @@ function VendorLayoutContent({ children, user }: VendorLayoutClientProps) {
                         }}
                         className={cn(
                           "p-3.5 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors flex items-start gap-3",
-                          !n.read && "bg-amber-50/30 dark:bg-amber-500/5"
+                          !n.isRead && "bg-amber-50/30 dark:bg-amber-500/5"
                         )}
                       >
                         <div className="w-1.5 h-1.5 mt-1.5 rounded-full shrink-0 bg-amber-500" />
                         <div className="space-y-1">
                           <p className="text-xs font-bold leading-none text-slate-900 dark:text-slate-100">{n.title}</p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">{n.desc}</p>
-                          <p className="text-[9px] text-slate-400 font-semibold">{n.date}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">{n.message}</p>
+                          <p className="text-[9px] text-slate-400 font-semibold">{new Date(n.createdAt).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
                         </div>
                       </div>
                     ))}
@@ -419,7 +399,7 @@ function VendorLayoutContent({ children, user }: VendorLayoutClientProps) {
 
 export function VendorLayoutClient({ children, user }: VendorLayoutClientProps) {
   return (
-    <VendorProvider>
+    <VendorProvider user={user}>
       <VendorLayoutContent user={user}>
         {children}
       </VendorLayoutContent>

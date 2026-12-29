@@ -36,11 +36,11 @@ export default async function VendorOrdersPage() {
           id: true,
           name: true,
           email: true,
-          phoneNumber: true,
-          address: true
+          phoneNumber: true
         }
       },
-      invoice: true,
+      invoice: { select: { invoiceNumber: true, status: true } },
+      delivery: { select: { id: true } },
       lines: { 
         include: { 
           product: {
@@ -90,8 +90,8 @@ export default async function VendorOrdersPage() {
     return {
       id: order.id,
       status: order.status,
-      totalAmount: order.totalAmount,
-      securityDeposit: order.securityDeposit,
+      totalAmount: Math.round(rev.grossAmount * 1.18 * 100) / 100 + vendorSecurityDeposit,
+      securityDeposit: vendorSecurityDeposit,
       platformFee: rev.platformFee,
       vendorPayout: rev.vendorPayout,
       payoutStatus: order.payoutStatus,
@@ -99,7 +99,9 @@ export default async function VendorOrdersPage() {
       endDate: order.endDate,
       createdAt: order.createdAt,
       paymentMethod: order.paymentMethod,
-      user: order.user,
+      user: { ...order.user, address: order.deliveryAddress },
+      canPickup: !order.delivery && order.invoice?.status === "PAID" && order.lines.length === vendorLines.length,
+      canReturn: order.lines.length === vendorLines.length,
       invoiceNumber: order.invoice?.invoiceNumber || `INV-${order.id.slice(-8).toUpperCase()}`,
       vendorDiscountAmount: proportionalDiscount,
       vendorSecurityDeposit: vendorSecurityDeposit,

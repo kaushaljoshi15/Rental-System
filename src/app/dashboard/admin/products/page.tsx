@@ -1,3 +1,4 @@
+import { isDisplayImage } from "@/lib/listing-image"
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -44,12 +45,12 @@ export default async function ProductsPage({
   const [products, pendingProducts] = await Promise.all([
     prisma.product.findMany({
       where: whereClause,
-      include: { category: true, vendor: true },
+      include: { category: true, vendor: { select: { companyName: true, name: true } } },
       orderBy: { createdAt: 'desc' }
     }),
     prisma.product.findMany({
       where: { isApproved: false },
-      include: { category: true, vendor: true },
+      include: { category: true, vendor: { select: { companyName: true, name: true } } },
       orderBy: { createdAt: 'desc' }
     })
   ]);
@@ -57,7 +58,7 @@ export default async function ProductsPage({
   return (
     <div className="flex min-h-screen bg-slate-50">
       <DashboardSidebar role="ADMIN" />
-      <div className="flex-1 ml-64">
+      <div className="flex-1 min-w-0 pt-14 lg:pt-0 lg:ml-64">
         <div className="max-w-7xl mx-auto px-6 py-8">
         
         {/* Page Header */}
@@ -127,7 +128,7 @@ export default async function ProductsPage({
                     <div key={pending.id} className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                       <div className="flex items-center gap-4">
                         <div className="h-14 w-14 bg-slate-100 border border-slate-200 rounded-xl overflow-hidden shrink-0 flex items-center justify-center">
-                          {pending.image && pending.image.startsWith("http") ? (
+                          {isDisplayImage(pending.image) ? (
                             <img src={pending.image} alt={pending.name} className="w-full h-full object-cover" />
                           ) : (
                             <Tag className="w-5 h-5 text-slate-350" />
@@ -168,7 +169,7 @@ export default async function ProductsPage({
                   <Card key={product.id} className="group overflow-hidden border-slate-200 hover:shadow-lg transition-all duration-300 hover:-translate-y-1 bg-white">
                     {/* Image Placeholder with Category Badge */}
                     <div className="aspect-[4/3] bg-slate-100 relative overflow-hidden flex items-center justify-center">
-                      {product.image && product.image.startsWith("http") ? (
+                      {isDisplayImage(product.image) ? (
                         <img src={product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                       ) : (
                         <span className="text-slate-400 text-sm font-medium">No Image</span>

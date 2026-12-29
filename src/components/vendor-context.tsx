@@ -1,22 +1,15 @@
 'use client'
 
-import React, { createContext, useContext, useState, useEffect } from 'react'
+import React, { createContext, useContext, useState } from 'react'
+
+import { markNotificationAsRead } from "@/actions/notifications"
+import { useHydrated } from "@/lib/use-hydrated"
 
 export type Language = 'en' | 'hi' | 'gu'
 
-interface Notification {
-  id: string
-  title: string
-  desc: string
-  type: 'order' | 'stock' | 'return' | 'review'
-  read: boolean
-  date: string
-}
-
-interface ChatMessage {
-  sender: 'vendor' | 'customer'
-  text: string
-  time: string
+export interface VendorState {
+  kycStatus: string
+  notifications: { id: string, title: string, message: string, isRead: boolean, createdAt: Date }[]
 }
 
 interface VendorContextProps {
@@ -25,13 +18,10 @@ interface VendorContextProps {
   t: (key: string) => string
   searchQuery: string
   setSearchQuery: (query: string) => void
-  notifications: Notification[]
+  notifications: VendorState["notifications"]
   markNotificationRead: (id: string) => void
   unreadCount: number
-  chatMessages: Record<string, ChatMessage[]>
-  sendSimulatedMessage: (orderId: string, text: string) => void
   kycVerified: 'PENDING' | 'VERIFIED' | 'REJECTED'
-  setKycVerified: (status: 'PENDING' | 'VERIFIED' | 'REJECTED') => void
 }
 
 const VendorContext = createContext<VendorContextProps | undefined>(undefined)
@@ -138,148 +128,35 @@ const translations: Record<Language, Record<string, string>> = {
   }
 }
 
-export function VendorProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguage] = useState<Language>(() => {
-    if (typeof window !== 'undefined') {
-      const savedLang = localStorage.getItem('vendor_lang') as Language
-      if (savedLang) return savedLang
+export function VendorProvider({ children, user }: { children: React.ReactNode, user: VendorState }) {
+  const hydrated = useHydrated()
+  const [preferred, setLanguage] = useState<Language>(() => {
+    if (typeof window !== "undefined") {
+      const lang = localStorage.getItem("vendor_lang")
+      if (lang === "gu" || lang === "hi") return lang
     }
-    return 'en'
+    return "en"
   })
-  const [searchQuery, setSearchQuery] = useState('')
-  const [kycVerified, setKycVerified] = useState<'PENDING' | 'VERIFIED' | 'REJECTED'>(() => {
-    if (typeof window !== 'undefined') {
-      const savedKyc = localStorage.getItem('vendor_kyc')
-      if (savedKyc === 'PENDING' || savedKyc === 'VERIFIED' || savedKyc === 'REJECTED') {
-        return savedKyc
-      }
-    }
-    return 'PENDING'
-  })
-  
-  // Simulated Notifications
-  const [notifications, setNotifications] = useState<Notification[]>(() => {
-    const defaultVal: Notification[] = [
-      {
-        id: 'n1',
-        title: 'New Rental Order #RO-892',
-        desc: 'Customer requested DSLR Camera for 4 days.',
-        type: 'order',
-        read: false,
-        date: '10 Mins Ago'
-      },
-      {
-        id: 'n2',
-        title: 'Low Stock Alert',
-        desc: 'PA Sound Systems is down to 1 available unit.',
-        type: 'stock',
-        read: false,
-        date: '2 Hours Ago'
-      },
-      {
-        id: 'n3',
-        title: 'Late Return Notice',
-        desc: 'Order #RO-741 (Sony Alpha) was due yesterday.',
-        type: 'return',
-        read: false,
-        date: '1 Day Ago'
-      },
-      {
-        id: 'n4',
-        title: 'New Review Posted',
-        desc: '5-star rating left on Tripod Stand.',
-        type: 'review',
-        read: true,
-        date: '2 Days Ago'
-      }
-    ]
-    if (typeof window !== 'undefined') {
-      const savedNotifs = localStorage.getItem('vendor_notifs')
-      if (savedNotifs) {
-        try {
-          return JSON.parse(savedNotifs)
-        } catch {
-          return defaultVal
-        }
-      }
-    }
-    return defaultVal
-  })
-
-  // Simulated Chat Messages
-  const [chatMessages, setChatMessages] = useState<Record<string, ChatMessage[]>>(() => {
-    const defaultVal = {
-      'default': [
-        { sender: 'customer', text: 'Hello, is the lens hood included with the Sony Alpha?', time: '12 Jun, 10:15 AM' },
-        { sender: 'vendor', text: 'Yes, the lens hood and a storage bag are included.', time: '12 Jun, 10:20 AM' },
-        { sender: 'customer', text: 'Great! I have placed the booking.', time: '12 Jun, 10:25 AM' }
-      ]
-    }
-    if (typeof window !== 'undefined') {
-      const savedChats = localStorage.getItem('vendor_chats')
-      if (savedChats) {
-        try {
-          return JSON.parse(savedChats)
-        } catch {
-          return defaultVal
-        }
-      }
-    }
-    return defaultVal
-  })
+  const language = hydrated ? preferred : "en"
+  const [searchQuery, setSearchQuery] = useState("")
+  const kycVerified = user.kycStatus === "VERIFIED" || user.kycStatus === "REJECTED" ? user.kycStatus : "PENDING"
+  const [read, setRead] = useState<string[]>([])
+  const notifications = user.notifications.map(n => ({ ...n, isRead: n.isRead || read.includes(n.id) }))
 
   const handleSetLanguage = (lang: Language) => {
     setLanguage(lang)
-    localStorage.setItem('vendor_lang', lang)
+    localStorage.setItem("vendor_lang", lang)
   }
-
-  const handleSetKyc = (status: 'PENDING' | 'VERIFIED' | 'REJECTED') => {
-    setKycVerified(status)
-    localStorage.setItem('vendor_kyc', status)
-  }
-
-  const markNotificationRead = (id: string) => {
-    const updated = notifications.map(n => n.id === id ? { ...n, read: true } : n)
-    setNotifications(updated)
-    localStorage.setItem('vendor_notifs', JSON.stringify(updated))
-  }
-
-  const sendSimulatedMessage = (orderId: string, text: string) => {
-    const orderKey = orderId || 'default'
-    const newMsg: ChatMessage = {
-      sender: 'vendor',
-      text,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    }
-    
-    const updatedChats = {
-      ...chatMessages,
-      [orderKey]: [...(chatMessages[orderKey] || []), newMsg]
-    }
-    setChatMessages(updatedChats)
-    localStorage.setItem('vendor_chats', JSON.stringify(updatedChats))
-
-    // Simulate auto-reply after 3 seconds
-    setTimeout(() => {
-      const autoReply: ChatMessage = {
-        sender: 'customer',
-        text: "Thank you for the reply. I will check this.",
-        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      }
-      const withReply = {
-        ...updatedChats,
-        [orderKey]: [...(updatedChats[orderKey] || []), autoReply]
-      }
-      setChatMessages(withReply)
-      localStorage.setItem('vendor_chats', JSON.stringify(withReply))
-    }, 3000)
+  const markNotificationRead = async (id: string) => {
+    const result = await markNotificationAsRead(id)
+    if (result.success) setRead(previous => [...previous, id])
   }
 
   const t = (key: string) => {
     return translations[language][key] || translations['en'][key] || key
   }
 
-  const unreadCount = notifications.filter(n => !n.read).length
+  const unreadCount = notifications.filter(n => !n.isRead).length
 
   return (
     <VendorContext.Provider value={{
@@ -291,10 +168,7 @@ export function VendorProvider({ children }: { children: React.ReactNode }) {
       notifications,
       markNotificationRead,
       unreadCount,
-      chatMessages,
-      sendSimulatedMessage,
-      kycVerified,
-      setKycVerified: handleSetKyc
+      kycVerified
     }}>
       {children}
     </VendorContext.Provider>

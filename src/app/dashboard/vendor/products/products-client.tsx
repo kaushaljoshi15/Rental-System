@@ -1,26 +1,13 @@
 'use client'
 
+import { isDisplayImage } from "@/lib/listing-image"
 import React, { useState, useTransition } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useVendor } from '@/components/vendor-context'
 import { 
-  Plus, 
-  Search, 
-  Grid, 
-  List, 
-  Filter, 
-  Trash2, 
-  Pause, 
-  Play, 
-  MoreVertical, 
-  Edit,
-  Package,
-  CheckCircle2,
-  XCircle,
-  AlertCircle,
-  Upload
-} from 'lucide-react'
+Plus, Search, Grid, List, Trash2, Pause, Play, MoreVertical, Edit, Package, AlertCircle, Upload
+ } from 'lucide-react'
 import { MassImport } from './mass-import'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -65,7 +52,7 @@ interface ProductsClientProps {
 export function ProductsClient({ initialProducts, categories }: ProductsClientProps) {
   const { t, language } = useVendor()
   const router = useRouter()
-  const [isPending, startTransition] = useTransition()
+  const [, startTransition] = useTransition()
 
   // Grid vs List View State
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('list')
@@ -394,7 +381,7 @@ export function ProductsClient({ initialProducts, categories }: ProductsClientPr
                         </td>
                         <td className="px-5 py-4">
                           <div className="h-10 w-14 rounded-lg bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 overflow-hidden shrink-0 flex items-center justify-center">
-                            {product.image ? (
+                            {isDisplayImage(product.image) ? (
                               <img src={product.image} alt={product.name} className="w-full h-full object-cover" />
                             ) : (
                               <Package className="w-4 h-4 text-slate-400" />
@@ -474,7 +461,7 @@ export function ProductsClient({ initialProducts, categories }: ProductsClientPr
                 <div>
                   {/* Media box */}
                   <div className="aspect-[4/3] bg-slate-100 dark:bg-slate-900 border-b border-slate-100 dark:border-slate-900 relative overflow-hidden flex items-center justify-center">
-                    {product.image ? (
+                    {isDisplayImage(product.image) ? (
                       <img src={product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                     ) : (
                       <Package className="w-8 h-8 text-slate-400" />

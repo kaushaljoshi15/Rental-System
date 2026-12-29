@@ -23,7 +23,12 @@ export default async function VendorDashboardLayout({
     where: { email: session.user.email },
     select: {
       name: true,
-      email: true
+      email: true,
+      kycStatus: true,
+      notifications: {
+        orderBy: { createdAt: "desc" }, take: 30,
+        select: { id: true, title: true, message: true, isRead: true, createdAt: true }
+      }
     }
   })
 

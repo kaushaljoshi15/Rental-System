@@ -143,7 +143,7 @@ export default async function ReportsPage() {
   return (
     <div className="flex min-h-screen bg-slate-50/50">
       <DashboardSidebar role="ADMIN" />
-      <div className="flex-1 ml-64">
+      <div className="flex-1 min-w-0 pt-14 lg:pt-0 lg:ml-64">
         
         {/* Top Header */}
         <header className="sticky top-0 z-30 bg-white/80 border-b border-slate-200 shadow-sm backdrop-blur-md">

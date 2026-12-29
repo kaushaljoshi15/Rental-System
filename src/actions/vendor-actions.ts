@@ -1,5 +1,7 @@
 'use server'
 
+import { actor } from "@/lib/access"
+import { rentalDay } from "@/lib/pricing"
 import { auth } from "@/auth"
 
 import { prisma, prismaRetry } from "@/lib/prisma"
@@ -30,18 +32,12 @@ export async function createAvailabilityBlock(productId: string, bookingDate: Da
       return { success: false, message: "Product not found or access denied." }
     }
 
-    await prisma.hallAvailability.upsert({
-      where: {
-        productId_bookingDate_timeSlot: {
-          productId,
-          bookingDate: new Date(bookingDate),
-          timeSlot
-        }
-      },
-      update: { status },
-      create: {
+    if (timeSlot !== "FULL_DAY" || !["BLOCKED", "MAINTENANCE"].includes(status))
+      return { success: false, message: "Choose a full-day block." }
+    await prisma.hallAvailability.create({
+      data: {
         productId,
-        bookingDate: new Date(bookingDate),
+        bookingDate: rentalDay(bookingDate),
         timeSlot,
         status
       }
@@ -49,8 +45,8 @@ export async function createAvailabilityBlock(productId: string, bookingDate: Da
 
     revalidatePath("/dashboard/vendor/calendar")
     return { success: true, message: "Availability block created successfully." }
-  } catch (error) {
-    console.error("createAvailabilityBlock error:", error)
+  } catch {
+    console.error("createAvailabilityBlock error:")
     return { success: false, message: "Failed to block date. Overlapping booking might exist." }
   }
 }
@@ -74,15 +70,16 @@ export async function removeAvailabilityBlock(productId: string, bookingDate: Da
     await prisma.hallAvailability.deleteMany({
       where: {
         productId,
-        bookingDate: new Date(bookingDate),
-        timeSlot
+        bookingDate: rentalDay(bookingDate),
+        timeSlot,
+        bookingId: null
       }
     })
 
     revalidatePath("/dashboard/vendor/calendar")
     return { success: true, message: "Availability block removed successfully." }
-  } catch (error) {
-    console.error("removeAvailabilityBlock error:", error)
+  } catch {
+    console.error("removeAvailabilityBlock error:")
     return { success: false, message: "Failed to remove availability block." }
   }
 }
@@ -95,14 +92,14 @@ export async function requestWithdrawal(amount: number) {
       return { success: false, message: "Unauthorized." }
     }
 
-    if (amount <= 0 || user.walletBalance < amount) {
+    if (!user.isVerifiedVendor || !Number.isFinite(amount) || amount <= 0 || user.walletBalance < amount) {
       return { success: false, message: "Invalid amount or insufficient wallet balance." }
     }
 
     // Update wallet balance and log transaction in one transaction
     await prismaRetry(() => prisma.$transaction([
       prisma.user.update({
-        where: { id: user.id },
+        where: { id: user.id, walletBalance: { gte: amount } },
         data: { walletBalance: { decrement: amount } }
       }),
       prisma.walletTransaction.create({
@@ -118,8 +115,8 @@ export async function requestWithdrawal(amount: number) {
     revalidatePath("/dashboard/vendor/earnings")
     revalidatePath("/dashboard/vendor")
     return { success: true, message: "Withdrawal requested successfully. Funds will clear within 24 hours." }
-  } catch (error) {
-    console.error("requestWithdrawal error:", error)
+  } catch {
+    console.error("requestWithdrawal error:")
     return { success: false, message: "Withdrawal request failed." }
   }
 }
@@ -132,34 +129,22 @@ export async function updateVendorOrderStatus(orderId: string, status: string) {
       return { success: false, message: "Unauthorized." }
     }
 
-    // Confirm vendor has lines in this order
-    const order = await prisma.rentalOrder.findFirst({
-      where: {
-        id: orderId,
-        lines: {
-          some: {
-            product: {
-              vendorId: user.id
-            }
-          }
-        }
-      }
-    })
-
-    if (!order) {
-      return { success: false, message: "Order not found or access denied." }
-    }
-
+    if (!["PICKED_UP", "RETURNED"].includes(status)) return { success: false, message: "Payment required." }
+    const own = { product: { vendorId: user.id } }
     await prisma.rentalOrder.update({
-      where: { id: orderId },
+      where: {
+        id: orderId, status: status === "RETURNED" ? "PICKED_UP" : "CONFIRMED",
+        lines: { some: own, every: own },
+        ...(status === "PICKED_UP" ? { delivery: null, invoice: { status: "PAID" } } : {})
+      },
       data: { status }
     })
 
     revalidatePath("/dashboard/vendor/orders")
     revalidatePath("/dashboard/vendor")
     return { success: true, message: `Order status updated to ${status.replace("_", " ")}.` }
-  } catch (error) {
-    console.error("updateVendorOrderStatus error:", error)
+  } catch {
+    console.error("updateVendorOrderStatus error:")
     return { success: false, message: "Failed to update order status." }
   }
 }
@@ -182,8 +167,8 @@ export async function bulkUpdateProductStatus(productIds: string[], isRentable: 
 
     revalidatePath("/dashboard/vendor/products")
     return { success: true, message: `Successfully updated ${productIds.length} listings.` }
-  } catch (error) {
-    console.error("bulkUpdateProductStatus error:", error)
+  } catch {
+    console.error("bulkUpdateProductStatus error:")
     return { success: false, message: "Failed to update listings." }
   }
 }
@@ -214,8 +199,8 @@ export async function bulkDeleteProducts(productIds: string[]) {
 
     revalidatePath("/dashboard/vendor/products")
     return { success: true, message: `Successfully deleted ${ownedIds.length} listings.` }
-  } catch (error) {
-    console.error("bulkDeleteProducts error:", error)
+  } catch {
+    console.error("bulkDeleteProducts error:")
     return { success: false, message: "Failed to delete products. Some might be active in bookings." }
   }
 }
@@ -256,8 +241,8 @@ export async function updateVendorSettings(data: {
 
     revalidatePath("/dashboard/vendor/settings")
     return { success: true, message: "Profile settings updated successfully." }
-  } catch (error) {
-    console.error("updateVendorSettings error:", error)
+  } catch {
+    console.error("updateVendorSettings error:")
     return { success: false, message: "Failed to update profile settings." }
   }
 }
@@ -266,7 +251,7 @@ export async function updateVendorSettings(data: {
 export async function submitVendorKyc(data: {
   aadhaarNumber: string
   panNumber: string
-  kycDocUrl: string
+  document?: File
 }) {
   try {
     const user = await getCurrentUser()
@@ -275,27 +260,39 @@ export async function submitVendorKyc(data: {
     }
 
     // Validate inputs
-    const validation = VendorKycSchema.safeParse(data)
+    const file = data.document
+    const kycDocUrl = "/api/vendor-document/" + user.id
+    if (file && (!["image/jpeg", "image/png", "application/pdf"].includes(file.type) || file.size < 1 || file.size > 750000))
+      return { success: false, message: "Use a PDF, PNG or JPEG up to 750 KB." }
+    if (!file && !await prisma.vendorDocument.findUnique({ where: { vendorId: user.id }, select: { vendorId: true } }))
+      return { success: false, message: "Select a verification document." }
+    const validation = VendorKycSchema.safeParse({ ...data, kycDocUrl })
     if (!validation.success) {
       return { success: false, message: validation.error.issues[0].message }
     }
     const validatedData = validation.data
 
-    await prisma.user.update({
+    const document = file && { mime: file.type, content: Buffer.from(await file.arrayBuffer()) }
+    await prisma.$transaction(async tx => {
+      if (document) await tx.vendorDocument.upsert({
+        where: { vendorId: user.id }, update: document, create: { vendorId: user.id, ...document }
+      })
+      await tx.user.update({
       where: { id: user.id },
       data: {
         aadhaarNumber: validatedData.aadhaarNumber,
         panNumber: validatedData.panNumber.toUpperCase(),
-        kycStatus: "VERIFIED",
+        kycStatus: "PENDING",
         kycDocUrl: validatedData.kycDocUrl,
-        isVerifiedVendor: true
+        isVerifiedVendor: false
       }
+      })
     })
 
     revalidatePath("/dashboard/vendor/settings")
-    return { success: true, message: "KYC credentials verified and updated successfully in database." }
-  } catch (error) {
-    console.error("submitVendorKyc error:", error)
+    return { success: true, message: "Documents submitted for administrator review." }
+  } catch {
+    console.error("submitVendorKyc error:")
     return { success: false, message: "Failed to submit KYC credentials." }
   }
 }
@@ -314,6 +311,10 @@ export async function bulkCreateProducts(products: Array<{
       return { success: false, message: "Unauthorized." }
     }
 
+    if (!Array.isArray(products) || !products.length || products.length > 500 ||
+        products.some(p => !p?.name?.trim() || !p.categoryId || !Number.isFinite(p.priceDaily) ||
+          p.priceDaily <= 0 || !Number.isSafeInteger(p.totalStock) || p.totalStock < 0))
+      return { success: false, message: "Check listing names, categories, prices and stock. Import up to 500 listings at once." }
     const data = products.map(p => ({
       name: p.name,
       description: p.description || null,
@@ -323,7 +324,7 @@ export async function bulkCreateProducts(products: Array<{
       vendorId: user.id,
       isRentable: true,
       isApproved: false, // Vendor uploads require admin approval
-      image: "https://placehold.co/600x400?text=No+Image"
+      image: "/icon.svg"
     }))
 
     await prisma.product.createMany({
@@ -333,9 +334,26 @@ export async function bulkCreateProducts(products: Array<{
     revalidatePath("/dashboard/vendor/products")
     revalidatePath("/")
     return { success: true, message: `Successfully imported ${products.length} products.` }
-  } catch (error) {
-    console.error("bulkCreateProducts error:", error)
+  } catch {
+    console.error("bulkCreateProducts error:")
     return { success: false, message: "Failed to bulk create products in database." }
   }
 }
 
+
+export async function replyToReview(reviewId: string, text: string) {
+  const vendor = await actor("VENDOR")
+  if (!vendor || typeof reviewId !== "string" || !reviewId || typeof text !== "string" ||
+      !text.trim() || text.length > 1000) return { success: false, message: "Enter a reply of up to 1,000 characters." }
+  try {
+    const review = await prisma.review.update({
+      where: { id: reviewId, vendorReply: null, product: { vendorId: vendor.id } },
+      data: { vendorReply: text.trim() }, select: { productId: true }
+    })
+    revalidatePath("/dashboard/vendor/reviews")
+    revalidatePath("/products/" + review.productId)
+    return { success: true, message: "Reply posted." }
+  } catch {
+    return { success: false, message: "Review unavailable or already answered." }
+  }
+}

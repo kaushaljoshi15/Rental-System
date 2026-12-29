@@ -2,32 +2,17 @@
 
 import React, { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
-import { useVendor } from '@/components/vendor-context'
+
 import { 
-  ArrowLeft, 
-  ArrowRight, 
-  Check, 
-  Plus, 
-  Trash2, 
-  Eye, 
-  Package, 
-  ShieldAlert,
-  Loader2,
-  Percent,
-  CalendarDays,
-  FileText,
-  Search,
-  HelpCircle,
-  Sparkles,
-  Award,
-  BadgeAlert
-} from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+ArrowLeft, ArrowRight, Plus, Trash2, Eye, Package, ShieldAlert, Loader2, Percent, Search, HelpCircle, Sparkles
+ } from 'lucide-react'
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { toast } from 'sonner'
+import { isDisplayImage, isListingImage } from "@/lib/listing-image"
 import { createVendorProduct, updateProduct } from '@/actions/product-management'
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
@@ -132,7 +117,7 @@ const GLOBAL_TEMPLATES = [
 ]
 
 export function ProductWizard({ categories, initialData }: ProductWizardProps) {
-  const { t, language } = useVendor()
+
   const router = useRouter()
   const isEditMode = !!initialData
 
@@ -148,7 +133,10 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
   // Step 1: Basic Info States
   const [name, setName] = useState(initialData?.name || '')
   const [categoryId, setCategoryId] = useState(initialData?.categoryId || '')
-  const [condition, setCondition] = useState('New')
+  const [condition, setCondition] = useState<string>(() => {
+    try { return JSON.parse(initialData?.rules || "{}")?.condition || "New" }
+    catch { return "New" }
+  })
   const [tagInput, setTagInput] = useState('')
   const [tags, setTags] = useState<string[]>(initialData?.amenities || [])
 
@@ -158,15 +146,19 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
   const [totalStock, setTotalStock] = useState<string>(initialData?.totalStock?.toString() || '1')
   
   // Custom Dynamic Tier-Pricing States (1-3 days, 4-6 days, 7+ days)
-  const [priceTier4_6, setPriceTier4_6] = useState<string>('0')
-  const [priceTier7Plus, setPriceTier7Plus] = useState<string>('0')
-  const [minDays, setMinDays] = useState<string>('1')
-  const [maxDays, setMaxDays] = useState<string>('30')
+  const [tiers] = useState<Record<string, number>>(() => {
+    try { return JSON.parse(initialData?.rules || "{}")?.pricingTiers ?? {} }
+    catch { return {} }
+  })
+  const [priceTier4_6, setPriceTier4_6] = useState<string>(tiers.tier4_6?.toString() ?? initialData?.priceDaily.toString() ?? '0')
+  const [priceTier7Plus, setPriceTier7Plus] = useState<string>(tiers.tier7Plus?.toString() ?? initialData?.priceDaily.toString() ?? '0')
+  const [minDays, setMinDays] = useState<string>(tiers.minDays?.toString() ?? '1')
+  const [maxDays, setMaxDays] = useState<string>(tiers.maxDays?.toString() ?? '30')
 
   // Search filter simulation
   useEffect(() => {
     if (!templateQuery) return
-    setIsSearchingTemplates(true)
+
     const timer = setTimeout(() => {
       setIsSearchingTemplates(false)
     }, 400)
@@ -174,23 +166,6 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
   }, [templateQuery])
 
   // Load tiered pricing from rules if editing
-  useEffect(() => {
-    if (initialData?.rules) {
-      try {
-        const parsed = JSON.parse(initialData.rules)
-        if (parsed && parsed.pricingTiers) {
-          if (parsed.pricingTiers.tier4_6) setPriceTier4_6(parsed.pricingTiers.tier4_6.toString())
-          if (parsed.pricingTiers.tier7Plus) setPriceTier7Plus(parsed.pricingTiers.tier7Plus.toString())
-          if (parsed.pricingTiers.minDays) setMinDays(parsed.pricingTiers.minDays.toString())
-          if (parsed.pricingTiers.maxDays) setMaxDays(parsed.pricingTiers.maxDays.toString())
-        }
-      } catch (e) {
-        console.log("Failed to parse pricing tiers", e)
-      }
-    }
-  }, [initialData])
-
-  // Step 3: Media & Specifications States
   const [description, setDescription] = useState(initialData?.description || '')
   const [primaryImage, setPrimaryImage] = useState(initialData?.image || '')
   const [gallery, setGallery] = useState<string[]>(initialData?.gallery || [])
@@ -231,7 +206,7 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
       if (isNaN(t46) || t46 <= 0) newErrors.priceTier4_6 = "Enter a valid tier price."
       if (isNaN(t7) || t7 <= 0) newErrors.priceTier7Plus = "Enter a valid tier price."
       if (isNaN(minD) || minD < 1) newErrors.minDays = "Min duration must be >= 1."
-      if (isNaN(maxD) || maxD < minD) newErrors.maxDays = "Max duration must be >= Min duration."
+      if (isNaN(maxD) || maxD > 366 || maxD < minD) newErrors.maxDays = "Maximum duration must cover the minimum and cannot exceed 366 days."
     }
 
     setErrors(newErrors)
@@ -277,6 +252,7 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
   }
 
   const addGalleryImage = () => {
+    if (!isListingImage(galleryInput.trim())) return toast.error("Use a supported image URL from Unsplash, Cloudinary or placehold.co.")
     if (galleryInput.trim() && gallery.length < 10) {
       setGallery([...gallery, galleryInput.trim()])
       setGalleryInput('')
@@ -300,15 +276,15 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
     formData.append("priceDaily", priceDaily)
     formData.append("totalStock", totalStock)
     formData.append("categoryId", categoryId)
-    formData.append("image", primaryImage || "https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=600&auto=format&fit=crop&q=60")
-
-    // Custom properties serialized to pass to DB
+    formData.append("image", primaryImage.trim())
+    formData.append("securityDeposit", securityDeposit)
+    gallery.forEach(url => formData.append("gallery", url))
     tags.forEach(tag => formData.append("amenities", tag))
     
     // Combine specifications AND tiered pricing options inside rules field
     const specsCleaned = specs.filter(s => s.key.trim() && s.value.trim())
     const rulesObject = {
-      specs: specsCleaned,
+      specs: specsCleaned, condition,
       pricingTiers: {
         tier4_6: parseFloat(priceTier4_6),
         tier7Plus: parseFloat(priceTier7Plus),
@@ -319,7 +295,7 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
     formData.append("rules", JSON.stringify(rulesObject))
 
     // Backward compatibility priceWeekly calculation
-    const legacyWeekly = Math.round(parseFloat(priceDaily) * 7 * 0.8)
+    const legacyWeekly = Math.round(parseFloat(priceTier7Plus) * 700) / 100
     formData.append("priceWeekly", legacyWeekly.toString())
 
     let response
@@ -331,7 +307,7 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
 
     setLoading(false)
     if (response.success) {
-      toast.success(isEditMode ? "Listing updated successfully!" : "Listing created! Awaiting admin verification.")
+      toast.success(isEditMode ? "Listing updated and submitted for review." : "Listing created! Awaiting admin verification.")
       router.push("/dashboard/vendor/products")
       router.refresh()
     } else {
@@ -392,7 +368,7 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
               type="text"
               placeholder="Search templates (e.g. Banquet Ballroom, Audio DJ Sound, Executive Boardroom)..."
               value={templateQuery}
-              onChange={(e) => setTemplateQuery(e.target.value)}
+              onChange={(e) => { setTemplateQuery(e.target.value); setIsSearchingTemplates(!!e.target.value) }}
               className="w-full pl-10 pr-4 py-3 text-xs bg-slate-100 dark:bg-slate-900 border-none rounded-xl focus:ring-1 focus:ring-amber-500 focus:outline-none font-extrabold text-slate-800 dark:text-slate-200 placeholder-slate-400"
             />
           </div>
@@ -435,7 +411,7 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
             </div>
             <h3 className="text-sm font-black text-[#0F172A] dark:text-white uppercase tracking-wider">No Catalog Templates Found</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 max-w-sm mx-auto font-medium">
-              We couldn't find any pre-configured templates matching "{templateQuery}". You can listing it as a custom product instead.
+              We couldn&apos;t find any pre-configured templates matching &quot;{templateQuery}&quot;. You can listing it as a custom product instead.
             </p>
             <Button 
               onClick={() => setShowCatalogSearch(false)}
@@ -805,7 +781,7 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
 
                 {/* Additional Images */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="galleryInput" className="text-xs font-extrabold uppercase text-slate-500 tracking-wider">Drag & Reorder Gallery Images (Max 10)</Label>
+                  <Label htmlFor="galleryInput" className="text-xs font-extrabold uppercase text-slate-500 tracking-wider">Gallery images (Max 10)</Label>
                   <div className="flex gap-2">
                     <Input 
                       id="galleryInput"
@@ -819,7 +795,7 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
                   <div className="grid grid-cols-5 gap-2 mt-2">
                     {gallery.map((url, i) => (
                       <div key={i} className="relative aspect-video rounded-lg overflow-hidden border border-slate-200 dark:border-slate-800 group bg-slate-100 dark:bg-slate-900">
-                        <img src={url} alt={`gallery-${i}`} className="w-full h-full object-cover" />
+                        {isDisplayImage(url) ? <img src={url} alt={`gallery-${i}`} className="w-full h-full object-cover" /> : <span className="text-xs">Photo unavailable</span>}
                         <button 
                           type="button" 
                           onClick={() => removeGalleryImage(i)}
@@ -927,7 +903,7 @@ export function ProductWizard({ categories, initialData }: ProductWizardProps) {
           style={{ boxShadow: PREMIUM_BOX_SHADOW }}
         >
           <div className="aspect-[4/3] bg-slate-100 dark:bg-slate-900 overflow-hidden flex items-center justify-center relative border-b border-slate-100 dark:border-slate-900 select-none">
-            {primaryImage ? (
+            {isDisplayImage(primaryImage) ? (
               <img src={primaryImage} alt="Preview" className="w-full h-full object-cover" />
             ) : (
               <Package className="w-12 h-12 text-slate-300 dark:text-slate-700 animate-pulse" />

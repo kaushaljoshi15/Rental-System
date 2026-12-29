@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react"
 import { deleteUser } from "@/actions/user-management"
-import { approveVendor, rejectVendor } from "@/actions/admin"
+import { approveVendor, rejectVendor, getVendorVerification } from "@/actions/admin"
 import { Button } from "@/components/ui/button"
 import { 
   DropdownMenu, 
@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator, 
   DropdownMenuTrigger 
 } from "@/components/ui/dropdown-menu"
-import { MoreHorizontal, Trash2, Copy, UserCog, Mail, ShieldCheck, Check, X, Store, Landmark, Signature, FileText, User, Phone, MapPin } from "lucide-react"
+import { MoreHorizontal, Trash2, Copy, Mail, ShieldCheck, Check, X, Store, Landmark, Signature, FileText, User, Phone, MapPin } from "lucide-react"
 import { toast } from "sonner"
 
 interface UserActionsProps {
@@ -22,14 +22,6 @@ interface UserActionsProps {
     email: string
     role: string
     companyName: string | null
-    gstin: string | null
-    address: string | null
-    phoneNumber: string | null
-    aadhaarNumber: string | null
-    panNumber: string | null
-    kycDocUrl: string | null
-    signature: string | null
-    bankDetails: string | null
     isVerifiedVendor: boolean
     kycStatus: string
   }
@@ -37,7 +29,16 @@ interface UserActionsProps {
 
 export function UserActionsMenu({ user }: UserActionsProps) {
   const [isPending, startTransition] = useTransition()
-  const [isModalOpen, setIsModalOpen] = useState(false)
+  const [details, setDetails] = useState<Awaited<ReturnType<typeof getVendorVerification>>>(null)
+  const openVerification = () => startTransition(async () => {
+    try {
+      const result = await getVendorVerification(user.id)
+      if (!result) { toast.error("Vendor verification unavailable."); return }
+      setDetails(result)
+    } catch {
+      toast.error("Unable to load vendor verification.")
+    }
+  })
 
   const handleCopyEmail = () => {
     navigator.clipboard.writeText(user.email)
@@ -62,7 +63,7 @@ export function UserActionsMenu({ user }: UserActionsProps) {
       const result = await approveVendor(user.id)
       if (result.success) {
         toast.success(result.message)
-        setIsModalOpen(false)
+        setDetails(null)
       } else {
         toast.error(result.message)
       }
@@ -75,7 +76,7 @@ export function UserActionsMenu({ user }: UserActionsProps) {
         const result = await rejectVendor(user.id)
         if (result.success) {
           toast.success(result.message)
-          setIsModalOpen(false)
+          setDetails(null)
         } else {
           toast.error(result.message)
         }
@@ -108,7 +109,7 @@ export function UserActionsMenu({ user }: UserActionsProps) {
           
           {user.role === "VENDOR" && (
             <DropdownMenuItem 
-              onClick={() => setIsModalOpen(true)}
+              onClick={openVerification}
               className="cursor-pointer text-slate-700 focus:bg-slate-50 focus:text-slate-900 font-semibold"
             >
               <ShieldCheck className="mr-2 h-3.5 w-3.5 text-amber-500" />
@@ -116,11 +117,6 @@ export function UserActionsMenu({ user }: UserActionsProps) {
             </DropdownMenuItem>
           )}
 
-          <DropdownMenuItem className="cursor-pointer text-slate-700 focus:bg-slate-50 focus:text-slate-900">
-            <UserCog className="mr-2 h-3.5 w-3.5 text-slate-400" />
-            View Profile
-          </DropdownMenuItem>
-          
           <DropdownMenuItem onClick={() => window.location.href = `mailto:${user.email}`} className="cursor-pointer text-slate-700 focus:bg-slate-50 focus:text-slate-900">
             <Mail className="mr-2 h-3.5 w-3.5 text-slate-400" />
             Send Email
@@ -140,7 +136,7 @@ export function UserActionsMenu({ user }: UserActionsProps) {
       </DropdownMenu>
 
       {/* Onboarding Review Details Modal */}
-      {isModalOpen && (
+      {details && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div 
             className="bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl p-6 relative animate-in zoom-in-95 duration-200 text-left"
@@ -160,7 +156,7 @@ export function UserActionsMenu({ user }: UserActionsProps) {
                 </p>
               </div>
               <button 
-                onClick={() => setIsModalOpen(false)}
+                onClick={() => setDetails(null)}
                 className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-sm font-bold p-1 hover:bg-slate-50 dark:hover:bg-slate-900 rounded-lg"
               >
                 ✕
@@ -182,7 +178,7 @@ export function UserActionsMenu({ user }: UserActionsProps) {
                   </div>
                   <div>
                     <span className="text-slate-455 font-bold block">GSTIN Number (Tax ID)</span>
-                    <strong className="text-slate-850 dark:text-slate-200 text-sm uppercase tracking-wide mt-0.5 block">{user.gstin || "N/A"}</strong>
+                    <strong className="text-slate-850 dark:text-slate-200 text-sm uppercase tracking-wide mt-0.5 block">{details.gstin || "N/A"}</strong>
                   </div>
                   <div>
                     <span className="text-slate-450 font-bold block">Authorized Representative</span>
@@ -193,13 +189,13 @@ export function UserActionsMenu({ user }: UserActionsProps) {
                   <div>
                     <span className="text-slate-450 font-bold block">Primary Phone</span>
                     <strong className="text-slate-850 dark:text-slate-200 mt-0.5 block flex items-center gap-1">
-                      <Phone className="w-3.5 h-3.5 text-slate-400" /> {user.phoneNumber || "N/A"}
+                      <Phone className="w-3.5 h-3.5 text-slate-400" /> {details.phoneNumber || "N/A"}
                     </strong>
                   </div>
                   <div className="sm:col-span-2">
                     <span className="text-slate-450 font-bold block">Registered Pickup / Warehouse Address</span>
                     <strong className="text-slate-800 dark:text-slate-250 font-medium mt-1 block flex items-start gap-1">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" /> {user.address || "N/A"}
+                      <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" /> {details.address || "N/A"}
                     </strong>
                   </div>
                 </div>
@@ -214,16 +210,16 @@ export function UserActionsMenu({ user }: UserActionsProps) {
                   <div className="space-y-2.5 text-xs">
                     <div>
                       <span className="text-slate-450 font-bold">Aadhaar Card Number</span>
-                      <strong className="text-slate-850 dark:text-slate-200 tracking-wider mt-0.5 block">{user.aadhaarNumber || "Not Provided"}</strong>
+                      <strong className="text-slate-850 dark:text-slate-200 tracking-wider mt-0.5 block">{details.aadhaarNumber || "Not Provided"}</strong>
                     </div>
                     <div>
                       <span className="text-slate-450 font-bold">PAN Card Number</span>
-                      <strong className="text-slate-850 dark:text-slate-200 uppercase tracking-widest mt-0.5 block">{user.panNumber || "Not Provided"}</strong>
+                      <strong className="text-slate-850 dark:text-slate-200 uppercase tracking-widest mt-0.5 block">{details.panNumber || "Not Provided"}</strong>
                     </div>
-                    {user.kycDocUrl && (
+                    {details.kycDocUrl && (
                       <div className="pt-1">
                         <a 
-                          href={user.kycDocUrl} 
+                          href={details.kycDocUrl}
                           target="_blank" 
                           rel="noreferrer"
                           className="text-[10px] text-indigo-600 hover:text-indigo-700 dark:text-amber-400 font-extrabold uppercase tracking-wider underline flex items-center gap-1"
@@ -244,7 +240,7 @@ export function UserActionsMenu({ user }: UserActionsProps) {
                     <div>
                       <span className="text-slate-455 font-bold block">Settlement Details</span>
                       <strong className="text-slate-850 dark:text-slate-200 font-semibold mt-1 block bg-slate-50 dark:bg-slate-900/60 p-2.5 rounded-lg border border-slate-100 dark:border-slate-900">
-                        {user.bankDetails || "No bank settlement accounts configured"}
+                        {details.bankDetails || "No bank settlement accounts configured"}
                       </strong>
                     </div>
                   </div>
@@ -257,9 +253,9 @@ export function UserActionsMenu({ user }: UserActionsProps) {
                   <Signature className="w-3.5 h-3.5 text-amber-500" /> Authorized e-Signature
                 </h4>
                 <div className="p-3 bg-white dark:bg-slate-950 rounded-lg border border-slate-100 dark:border-slate-900 text-center font-serif text-sm italic text-slate-700 dark:text-slate-350 select-none">
-                  {user.signature ? (
+                  {details.signature ? (
                     <div className="space-y-1">
-                      <span className="text-lg font-bold tracking-wide">{user.signature}</span>
+                      <span className="text-lg font-bold tracking-wide">{details.signature}</span>
                       <span className="text-[8px] text-slate-400 dark:text-slate-500 font-sans block not-italic uppercase tracking-widest mt-1">
                         Digitally signed & locked for automated invoicing
                       </span>
@@ -274,7 +270,7 @@ export function UserActionsMenu({ user }: UserActionsProps) {
             {/* Modal Actions Footer */}
             <div className="flex gap-3 justify-end pt-5 border-t border-slate-100 dark:border-slate-900 mt-6">
               <Button 
-                onClick={() => setIsModalOpen(false)}
+                onClick={() => setDetails(null)}
                 variant="outline"
                 className="text-xs font-bold border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-xl h-10 shadow-sm"
               >

@@ -35,8 +35,7 @@ export default async function VendorReviewsPage() {
       },
       user: {
         select: {
-          name: true,
-          email: true
+          name: true
         }
       }
     },
@@ -50,6 +49,7 @@ export default async function VendorReviewsPage() {
     id: r.id,
     rating: r.rating,
     comment: r.comment,
+    vendorReply: r.vendorReply,
     isVerified: r.isVerified,
     createdAt: r.createdAt.toISOString().split('T')[0],
     product: r.product,

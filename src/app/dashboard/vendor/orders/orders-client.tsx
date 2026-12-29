@@ -4,33 +4,14 @@ import React, { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { useVendor } from '@/components/vendor-context'
 import { 
-  ShoppingCart, 
-  Clock, 
-  Package, 
-  CheckCircle2, 
-  Calendar, 
-  Download, 
-  User, 
-  MapPin, 
-  FileText, 
-  MessageSquare, 
-  CreditCard,
-  XCircle,
-  Truck,
-  ArrowRight,
-  ShieldAlert,
-  Send,
-  Printer
-} from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+ShoppingCart, Clock, CheckCircle2, Calendar, Download, Truck, ArrowRight, Printer
+ } from 'lucide-react'
+import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
 import { updateVendorOrderStatus } from '@/actions/vendor-actions'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
 import { generateInvoiceHTML } from '@/lib/invoice-template'
-import { ClothingAuditModal } from '@/components/clothing-audit-modal'
 
 
 interface OrderLine {
@@ -46,6 +27,8 @@ interface OrderLine {
 interface Order {
   id: string
   status: string
+  canPickup: boolean
+  canReturn: boolean
   totalAmount: number
   securityDeposit: number
   platformFee: number
@@ -82,7 +65,7 @@ interface OrdersClientProps {
 }
 
 export function OrdersClient({ orders, vendorProfile }: OrdersClientProps) {
-  const { t, language, chatMessages, sendSimulatedMessage } = useVendor()
+  const { t } = useVendor()
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
 
@@ -91,12 +74,6 @@ export function OrdersClient({ orders, vendorProfile }: OrdersClientProps) {
   
   // Selected Order for detail Drawer
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
-  const [auditModalOpen, setAuditModalOpen] = useState(false)
-
-  
-  // Simulated chat message input
-  const [chatInput, setChatInput] = useState('')
-  const [damageDepositState, setDamageDepositState] = useState<Record<string, 'HOLD' | 'RELEASED' | 'CLAIMED'>>({})
 
   // Filtering orders by status
   const filteredOrders = orders.filter(o => {
@@ -106,11 +83,9 @@ export function OrdersClient({ orders, vendorProfile }: OrdersClientProps) {
 
   // CSV Exporter Action
   const exportToCSV = () => {
-    const headers = ["Order ID", "Customer", "Email", "Items Count", "Rental Start", "Rental End", "Total Amount (₹)", "Status"]
+    const headers = ["Order ID", "Items Count", "Rental Start", "Rental End", "Total Amount (₹)", "Status"]
     const rows = orders.map(o => [
       o.id.slice(-8).toUpperCase(),
-      o.user.name,
-      o.user.email,
       o.lines.reduce((sum, l) => sum + l.quantity, 0),
       new Date(o.startDate).toLocaleDateString(),
       new Date(o.endDate).toLocaleDateString(),
@@ -127,6 +102,7 @@ export function OrdersClient({ orders, vendorProfile }: OrdersClientProps) {
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
+    URL.revokeObjectURL(url)
     toast.success("CSV report exported successfully.")
   }
 
@@ -147,13 +123,6 @@ export function OrdersClient({ orders, vendorProfile }: OrdersClientProps) {
     })
   }
 
-  // Send message chat simulation
-  const handleSendMessage = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!chatInput.trim() || !selectedOrder) return
-    sendSimulatedMessage(selectedOrder.id, chatInput)
-    setChatInput('')
-  }  // Auto-invoicing Printer layout
   const handlePrintInvoice = () => {
     if (!selectedOrder) return
     const printWindow = window.open('', '_blank')
@@ -205,7 +174,6 @@ export function OrdersClient({ orders, vendorProfile }: OrdersClientProps) {
     )
   }
 
-  const activeMessages = selectedOrder ? (chatMessages[selectedOrder.id] || chatMessages['default']) : []
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 select-none">
@@ -430,7 +398,7 @@ export function OrdersClient({ orders, vendorProfile }: OrdersClientProps) {
                   </span>
                   <div>
                     <p className="text-xs font-extrabold text-slate-900 dark:text-white">Returned & Completed</p>
-                    <p className="text-[10px] text-slate-450 mt-0.5">Equipment returned. Damage audit complete.</p>
+                    <p className="text-[10px] text-slate-450 mt-0.5">Equipment returned.</p>
                   </div>
                 </div>
 
@@ -475,73 +443,15 @@ export function OrdersClient({ orders, vendorProfile }: OrdersClientProps) {
               </div>
             </div>
 
-            {/* Damage deposit management */}
-            <div className="p-5 space-y-2.5">
-              <p className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Damage Deposit Security</p>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-extrabold text-slate-900 dark:text-white">
-                    {damageDepositState[selectedOrder.id] === 'RELEASED' ? 'Released to Renter' : damageDepositState[selectedOrder.id] === 'CLAIMED' ? 'Claimed by Vendor' : 'Holding Security Deposit'}
-                  </p>
-                  <p className="text-[10px] text-slate-400 mt-0.5">₹{selectedOrder.securityDeposit.toLocaleString()} held in vault.</p>
-                </div>
-                {!damageDepositState[selectedOrder.id] && (
-                  <div className="flex gap-1.5">
-                    <Button 
-                      onClick={() => setAuditModalOpen(true)}
-                      size="sm" 
-                      className="bg-amber-500 hover:bg-amber-600 text-slate-950 text-[10px] font-bold h-8 rounded-lg"
-                    >
-                      👗 Vendor Inspection & Deposit Refund
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </div>
-
-
-            {/* In-app Messaging Customer chat */}
-            <div className="p-5 space-y-3">
-              <p className="text-[9px] font-extrabold uppercase tracking-wider text-slate-400">Renter Messenger (Simulated)</p>
-              
-              {/* Messages list */}
-              <div className="h-44 overflow-y-auto p-3.5 bg-slate-50 dark:bg-slate-900 rounded-xl space-y-3.5 border border-slate-150 dark:border-slate-800">
-                {activeMessages.map((msg, idx) => (
-                  <div key={idx} className={cn("max-w-[80%] rounded-2xl p-2.5 text-xs leading-relaxed font-semibold", msg.sender === 'vendor' ? "bg-amber-500 text-[#0F172A] ml-auto rounded-tr-none" : "bg-white dark:bg-slate-950 text-slate-850 dark:text-slate-200 mr-auto border border-slate-200 dark:border-slate-850 rounded-tl-none")}>
-                    <p>{msg.text}</p>
-                    <span className="text-[8px] text-slate-400 block text-right mt-1">{msg.time}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Chat Input form */}
-              <form onSubmit={handleSendMessage} className="flex gap-2">
-                <Input 
-                  value={chatInput}
-                  onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Type message to client..."
-                  className="flex-1 h-9 bg-slate-50 dark:bg-slate-900 border-none rounded-xl text-xs"
-                />
-                <Button type="submit" size="icon" className="h-9 w-9 bg-[#0F172A] hover:bg-slate-800 text-white dark:bg-amber-500 dark:hover:bg-amber-600 dark:text-[#0F172A] rounded-xl shrink-0">
-                  <Send className="w-4 h-4" />
-                </Button>
-              </form>
-
-            </div>
+            <p className="px-5 py-3 text-sm text-muted-foreground">
+              An administrator reviews the deposit after return. Contact support if you need to report damage.
+            </p>
 
             {/* Inline workflow buttons for updates */}
             {selectedOrder.status !== "RETURNED" && selectedOrder.status !== "CANCELLED" && (
               <div className="p-5 flex gap-2">
-                {selectedOrder.status === "PENDING" && (
-                  <Button 
-                    onClick={() => handleStatusUpdate(selectedOrder.id, "CONFIRMED")}
-                    disabled={isPending}
-                    className="w-full bg-amber-500 hover:bg-amber-600 text-[#0F172A] font-extrabold text-xs tracking-wider rounded-xl h-10 shadow-sm"
-                  >
-                    Confirm Request
-                  </Button>
-                )}
-                {selectedOrder.status === "CONFIRMED" && (
+                {selectedOrder.status === "PENDING" && <p>Awaiting customer checkout.</p>}
+                {selectedOrder.status === "CONFIRMED" && selectedOrder.canPickup && (
                   <Button 
                     onClick={() => handleStatusUpdate(selectedOrder.id, "PICKED_UP")}
                     disabled={isPending}
@@ -550,13 +460,13 @@ export function OrdersClient({ orders, vendorProfile }: OrdersClientProps) {
                     Dispatch / Picked Up
                   </Button>
                 )}
-                {selectedOrder.status === "PICKED_UP" && (
+                {selectedOrder.status === "PICKED_UP" && selectedOrder.canReturn && (
                   <Button 
                     onClick={() => handleStatusUpdate(selectedOrder.id, "RETURNED")}
                     disabled={isPending}
                     className="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs tracking-wider rounded-xl h-10 shadow-sm"
                   >
-                    Mark Returned & Audit Completed
+                    Mark returned
                   </Button>
                 )}
               </div>
@@ -564,20 +474,6 @@ export function OrdersClient({ orders, vendorProfile }: OrdersClientProps) {
 
           </Card>
 
-          {/* Vendor Inspection & Deposit Refund Modal */}
-          <ClothingAuditModal
-            orderId={selectedOrder.id}
-            customerName={selectedOrder.user.name}
-            customerPhone={selectedOrder.user.phoneNumber || ""}
-            totalDeposit={selectedOrder.securityDeposit}
-            outfitName={selectedOrder.lines[0]?.product?.name || "Occasion Outfit"}
-            isOpen={auditModalOpen}
-            onClose={() => setAuditModalOpen(false)}
-            onSuccess={() => {
-              setDamageDepositState({ ...damageDepositState, [selectedOrder.id]: 'RELEASED' })
-              router.refresh()
-            }}
-          />
         </div>
       )}
 

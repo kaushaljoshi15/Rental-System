@@ -1,3 +1,4 @@
+import { isDisplayImage } from "@/lib/listing-image"
 import { requireRole } from "@/lib/middleware";
 import { prisma } from "@/lib/prisma";
 import { Button } from "@/components/ui/button";
@@ -41,7 +42,7 @@ export default async function SettingsPage() {
   return (
     <div className="flex min-h-screen bg-slate-50/50">
       <DashboardSidebar role="ADMIN" />
-      <div className="flex-1 ml-64">
+      <div className="flex-1 min-w-0 pt-14 lg:pt-0 lg:ml-64">
         
         {/* Top Header */}
         <header className="sticky top-0 z-30 bg-white/80 border-b border-slate-200 shadow-sm backdrop-blur-md">
@@ -142,7 +143,7 @@ export default async function SettingsPage() {
                         <div key={cat.id} className="p-5 flex items-center justify-between hover:bg-slate-50/50 transition-colors group">
                           <div className="flex items-center gap-4">
                             <div className="h-10 w-10 flex-shrink-0 rounded-lg bg-indigo-50 border border-indigo-100 overflow-hidden flex items-center justify-center shadow-sm">
-                              {cat.image ? (
+                              {isDisplayImage(cat.image) ? (
                                 <img src={cat.image} alt={cat.name} className="h-full w-full object-cover" />
                               ) : (
                                 <Tag className="w-4 h-4 text-indigo-600" />

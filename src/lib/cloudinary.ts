@@ -20,7 +20,7 @@ export { cloudinary };
 /**
  * Generates a cryptographic signature for secure direct client uploads to Cloudinary.
  */
-export function generateCloudinarySignature(params: Record<string, any>) {
+export function generateCloudinarySignature(params: Record<string, string | number | boolean>) {
   if (!apiSecret) {
     throw new Error("Cloudinary apiSecret is not defined.");
   }

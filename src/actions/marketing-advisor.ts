@@ -134,8 +134,8 @@ export async function getMarketingAdvice(
       }
     };
 
-  } catch (error) {
-    console.error("Marketing Advice Engine Failure:", error instanceof Error ? error.message : error);
+  } catch {
+    console.error("Marketing Advice Engine Failure:")
     return { success: false, message: "Internal server error in advisor analysis." };
   }
 }

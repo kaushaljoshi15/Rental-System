@@ -29,7 +29,7 @@ export default async function AddProductPage() {
   return (
     <div className="flex min-h-screen bg-slate-50/50">
       <DashboardSidebar role="ADMIN" />
-      <div className="flex-1 ml-64">
+      <div className="flex-1 min-w-0 pt-14 lg:pt-0 lg:ml-64">
         <div className="p-6 md:p-8">
           <div className="max-w-2xl mx-auto space-y-6">
         

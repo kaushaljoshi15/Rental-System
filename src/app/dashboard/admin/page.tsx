@@ -22,15 +22,13 @@ import {
 import { DashboardSidebar } from "@/components/dashboard-sidebar";
 import { VendorApprovalActions } from "./vendor-approval-actions";
 
-// 🔒 SECURITY: Only this specific email is the Master Admin
-const RESERVED_ADMIN_EMAIL = "joshikaushald1596@gmail.com";
 
 export default async function AdminDashboard() {
   // 1. Check Role & Security
   await requireRole(["ADMIN"]);
   
   const session = await auth();
-  const isMasterAdmin = session?.user?.email?.toLowerCase() === RESERVED_ADMIN_EMAIL.toLowerCase();
+  const isMasterAdmin = session?.user?.isMasterAdmin;
 
   // 2. Fetch Data (Optimized with Promise.all for speed)
   const [
@@ -47,16 +45,21 @@ export default async function AdminDashboard() {
     prisma.user.count({ where: { role: "VENDOR" } }),
     prisma.user.count({ where: { role: "CUSTOMER" } }),
     prisma.product.count(),
-    prisma.rentalOrder.count(),
-    prisma.rentalOrder.aggregate({ _sum: { totalAmount: true } }),
+    prisma.rentalOrder.count({ where: { status: { not: "QUOTATION" } } }),
+    prisma.rentalOrder.aggregate({
+      where: { invoice: { status: "PAID" }, status: { in: ["CONFIRMED", "PICKED_UP", "RETURNED", "COMPLETED"] } },
+      _sum: { totalAmount: true }
+    }),
     // Fetch last 5 orders for the "Live Feed"
     prisma.rentalOrder.findMany({
       take: 5,
       orderBy: { createdAt: 'desc' },
-      include: { user: true }
+      where: { status: { not: "QUOTATION" } },
+      include: { user: { select: { name: true } } }
     }),
     // Fetch pending vendor onboarding requests
     prisma.user.findMany({
+      select: { id: true, name: true, email: true, companyName: true, gstin: true },
       where: {
         role: "VENDOR",
         kycStatus: "PENDING"
@@ -70,7 +73,7 @@ export default async function AdminDashboard() {
   return (
     <div className="flex min-h-screen bg-slate-50/50">
       <DashboardSidebar role="ADMIN" />
-      <div className="flex-1 ml-64">
+      <div className="flex-1 min-w-0 pt-14 lg:pt-0 lg:ml-64">
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm backdrop-blur-xl bg-white/80">
         <div className="max-w-7xl mx-auto px-6 h-16 flex justify-between items-center">
@@ -104,7 +107,7 @@ export default async function AdminDashboard() {
             <Card className="border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-white shadow-sm relative overflow-hidden group">
               <div className="absolute right-0 top-0 h-24 w-24 bg-emerald-100/50 rounded-full blur-2xl -mr-10 -mt-10 transition-all group-hover:bg-emerald-200/50" />
               <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0 relative z-10">
-                <CardTitle className="text-sm font-semibold text-emerald-900">Total Revenue</CardTitle>
+                <CardTitle className="text-sm font-semibold text-emerald-900">Paid bookings</CardTitle>
                 <div className="h-8 w-8 rounded-full bg-emerald-100 flex items-center justify-center shadow-sm">
                   <DollarSign className="h-4 w-4 text-emerald-600" />
                 </div>
@@ -113,7 +116,7 @@ export default async function AdminDashboard() {
                 <div className="text-3xl font-bold text-emerald-700 tracking-tight">₹{totalRevenue.toLocaleString()}</div>
                 <p className="text-xs text-emerald-600/80 mt-1 font-medium flex items-center gap-1">
                   <TrendingUp className="w-3 h-3" />
-                  Lifetime Earnings
+                  Includes taxes and deposits
                 </p>
               </CardContent>
             </Card>
@@ -123,13 +126,13 @@ export default async function AdminDashboard() {
               title="Total Orders" 
               value={totalOrders} 
               icon={<ShoppingCart className="h-4 w-4 text-blue-600" />}
-              subtext="Processed rentals"
+              subtext="Excludes open carts"
               bgClass="bg-blue-50"
             />
 
             {/* Users Metric */}
             <StatCard 
-              title="Active Users" 
+              title="Accounts"
               value={totalUsers} 
               icon={<Users className="h-4 w-4 text-purple-600" />}
               subtext={`${totalVendors} Vendors • ${totalCustomers} Customers`}
@@ -141,7 +144,7 @@ export default async function AdminDashboard() {
               title="Inventory" 
               value={totalProducts} 
               icon={<Package className="h-4 w-4 text-orange-600" />}
-              subtext="Items listed globally"
+              subtext="All inventory records"
               bgClass="bg-orange-50"
             />
         </section>
@@ -159,7 +162,7 @@ export default async function AdminDashboard() {
                       </h2>
                     </div>
                     <div className="divide-y divide-slate-100 max-h-[300px] overflow-y-auto pr-2">
-                      {pendingVendors.map((vendor: any) => (
+                      {pendingVendors.map((vendor) => (
                         <div key={vendor.id} className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                           <div>
                             <h4 className="text-xs font-black text-slate-900 uppercase tracking-wide leading-tight">
