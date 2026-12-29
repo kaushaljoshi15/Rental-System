@@ -1,27 +1,11 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef } from "react"
 import Link from "next/link"
 import { LogoutLink } from "@/components/logout-button"
-import { SearchBar } from "@/components/search-bar"
 import { 
-  ShoppingCart, 
-  User, 
-  Heart, 
-  ChevronDown,
-  Package,
-  Store,
-  Gift,
-  CreditCard,
-  Bell,
-  Headphones,
-  Calendar,
-  Ticket,
-  MapPin,
-  LogOut,
-  Menu,
-  X
-} from "lucide-react"
+ShoppingCart, User, Heart, ChevronDown, Package, Store, Gift, CreditCard, Bell, Headphones, Calendar, Ticket, MapPin, LogOut
+ } from "lucide-react"
 
 import { useCustomer } from "@/context/customer-context"
 
@@ -37,8 +21,34 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
   const accountRef = useRef<HTMLDivElement>(null)
   const moreRef = useRef<HTMLDivElement>(null)
 
+  const hovered = useRef<"account" | "more" | null>(null)
+  function menuEvents(menu: "account" | "more") {
+    return {
+      onPointerEnter(event: React.PointerEvent) {
+        if (event.pointerType !== "mouse") return
+        hovered.current = menu
+        setActiveDropdown(menu)
+      },
+      onPointerLeave(event: React.PointerEvent) {
+        if (event.pointerType !== "mouse") return
+        if (hovered.current === menu) setActiveDropdown(null)
+        hovered.current = null
+      },
+      onBlur(event: React.FocusEvent) {
+        if (!event.currentTarget.contains(event.relatedTarget)) setActiveDropdown(null)
+      },
+      onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+        if (event.key === "Escape") {
+          setActiveDropdown(null)
+          event.currentTarget.querySelector("button")?.focus()
+        }
+      }
+    }
+  }
+
   const toggleDropdown = (dropdown: "account" | "more") => {
-    setActiveDropdown(activeDropdown === dropdown ? null : dropdown)
+    setActiveDropdown(hovered.current === dropdown || activeDropdown !== dropdown ? dropdown : null)
+    hovered.current = null
   }
 
   // Close desktop dropdowns on click-away
@@ -69,7 +79,7 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
           <Link 
             href={isLoggedIn ? "/?tab=wishlist" : "/login"} 
             prefetch={true}
-            className="w-9 h-9 rounded-full bg-white/[0.07] border border-[#C5A880]/25 hover:border-[#C5A880]/70 hover:bg-[#C5A880]/15 backdrop-blur-md flex items-center justify-center text-white/90 hover:text-[#FFE7A3] transition-all relative active:scale-90 duration-200 shadow-inner hover-heart"
+            className="shop-action mobile-action relative hover-heart"
             aria-label="Wishlist"
           >
             <Heart className="w-[17px] h-[17px]" />
@@ -79,7 +89,7 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
           <Link 
             href={isLoggedIn ? "/?tab=notifications" : "/login"} 
             prefetch={true}
-            className="w-9 h-9 rounded-full bg-white/[0.07] border border-[#C5A880]/25 hover:border-[#C5A880]/70 hover:bg-[#C5A880]/15 backdrop-blur-md flex items-center justify-center text-white/90 hover:text-[#FFE7A3] transition-all relative active:scale-90 duration-200 shadow-inner hover-bell"
+            className="shop-action mobile-action relative hover-bell"
             aria-label="Notifications"
           >
             <Bell className="w-[17px] h-[17px]" />
@@ -89,12 +99,12 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
           <Link 
             href={isLoggedIn ? "/?tab=cart" : "/login"} 
             prefetch={true}
-            className="w-9 h-9 rounded-full bg-gradient-to-br from-[#C5A880]/25 to-white/[0.05] border border-[#C5A880]/45 hover:border-[#FFE7A3] backdrop-blur-md flex items-center justify-center text-[#FFE7A3] transition-all relative active:scale-90 duration-200 shadow-[0_2px_10px_rgba(197,168,128,0.2)] hover-cart"
+            className="shop-action mobile-action relative hover-cart"
             aria-label="Cart"
           >
             <ShoppingCart className="w-[17px] h-[17px]" />
             {cartCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-gradient-to-tr from-rose-600 to-amber-500 text-white rounded-full text-[8.5px] font-black h-4 min-w-[16px] px-1 flex items-center justify-center ring-2 ring-[#0F1A36] animate-badge-breath">
+              <span className="absolute -top-1 -right-1 bg-[var(--rk-ink)] text-white rounded-full text-[8.5px] font-black h-4 min-w-[16px] px-1 flex items-center justify-center ring-2 ring-white animate-badge-breath">
                 {cartCount}
               </span>
             )}
@@ -102,17 +112,17 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
         </div>
 
         {/* Desktop Controls (hidden on mobile, hover-based system exactly like before) */}
-        <div className="hidden md:flex items-center gap-6">
+        <div className="hidden md:flex items-center gap-2 lg:gap-5">
           {/* Persistent Cart Icon */}
           <Link 
             href={isLoggedIn ? "/?tab=cart" : "/login"} 
             prefetch={true}
-            className="flex items-center gap-1.5 text-white/90 hover:text-[#C5A880] relative py-1 px-2.5 transition-all group font-bold text-xs sm:text-sm hover-underline-center animate-all hover-cart"
+            className="shop-action group hover-cart"
           >
             <div className="relative">
-              <ShoppingCart className="w-5 h-5 text-white/90 group-hover:text-[#C5A880] transition-transform group-hover:scale-105" />
+              <ShoppingCart className="w-5 h-5 transition-transform group-hover:scale-105" />
               {cartCount > 0 && (
-                <span className="absolute -top-2 -right-2 bg-rose-500 text-white rounded-full text-[9px] h-4 w-4 flex items-center justify-center font-bold px-1 border border-[#0F1A36]">
+                <span className="absolute -top-2 -right-2 bg-[var(--rk-ink)] text-white rounded-full text-[9px] h-4 w-4 flex items-center justify-center font-bold px-1 border border-white">
                   {cartCount}
                 </span>
               )}
@@ -121,23 +131,23 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
           </Link>
           {/* Authentication Dropdown */}
           {isLoggedIn ? (
-            <div className="relative hover-dropdown-group py-2" ref={accountRef}>
+            <div className="relative py-2" {...menuEvents("account")} ref={accountRef}>
               <button 
-                onClick={() => toggleDropdown("account")}
-                className="flex items-center gap-1.5 text-white/90 hover:text-[#C5A880] font-bold text-sm focus:outline-none transition-colors py-1 px-2 hover-underline-center cursor-pointer group"
+                aria-expanded={activeDropdown === "account"} onClick={() => toggleDropdown("account")}
+                className="shop-action"
               >
-                <User className="w-4 h-4 text-white/80 group-hover:text-[#C5A880]" />
-                <span className="max-w-[120px] truncate">{userName}</span>
-                <ChevronDown className={`w-3.5 h-3.5 text-white/70 group-hover:text-[#C5A880] hover-dropdown-icon transition-transform duration-200 ${activeDropdown === "account" ? "rotate-180" : ""}`} />
+                <User className="w-4 h-4" />
+                <span className="max-w-[80px] lg:max-w-[120px] truncate">{userName}</span>
+                <ChevronDown className={`w-3.5 h-3.5 hover-dropdown-icon transition-transform duration-200 ${activeDropdown === "account" ? "rotate-180" : ""}`} />
               </button>
               
               {/* Dropdown Panel */}
-              <div className={`absolute right-0 top-full pt-2 w-80 transition-all duration-200 transform z-50 hover-dropdown-panel ${
+              <div className={`absolute right-0 top-full pt-2 w-80 transition-[opacity,transform] duration-200 z-50 hover-dropdown-panel ${
                 activeDropdown === "account"
                   ? "opacity-100 visible translate-y-0"
-                  : "opacity-0 invisible translate-y-1"
+                  : "opacity-0 invisible pointer-events-none translate-y-1"
               }`}>
-                <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 text-slate-700 text-xs overflow-hidden relative">
+                <div className="bg-white rounded-2xl shadow-xl border border-stone-200 text-slate-700 text-xs overflow-hidden relative">
                   
                   {/* User Profile Info Header */}
                   <div className="p-4 bg-gradient-to-br from-[#FAF5EF] to-[#F5F4F2] border-b border-slate-100 flex items-center gap-3">
@@ -157,15 +167,15 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
                   <div className="p-2.5 divide-y divide-slate-100 text-left">
                     <div className="py-1.5">
                       <p className="px-3 py-1 text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">My Workspace</p>
-                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=orders" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=orders" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg shop-menu-link transition-colors font-semibold">
                         <Package className="w-4 h-4 text-slate-400" />
                         <span>Orders & Bookings</span>
                       </Link>
-                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=wishlist" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=wishlist" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg shop-menu-link transition-colors font-semibold">
                         <Heart className="w-4 h-4 text-slate-400" />
                         <span>My Wishlist</span>
                       </Link>
-                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=notifications" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=notifications" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg shop-menu-link transition-colors font-semibold">
                         <Bell className="w-4 h-4 text-slate-400" />
                         <span>Notifications</span>
                       </Link>
@@ -173,15 +183,15 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
                     
                     <div className="py-1.5">
                       <p className="px-3 py-1 text-[9px] font-black text-slate-400 uppercase tracking-widest">Settings & Payments</p>
-                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=profile" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=profile" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg shop-menu-link transition-colors font-semibold">
                         <User className="w-4 h-4 text-slate-400" />
                         <span>Personal Details</span>
                       </Link>
-                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=wallet" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=wallet" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg shop-menu-link transition-colors font-semibold">
                         <CreditCard className="w-4 h-4 text-slate-400" />
                         <span>Cards & Checkout</span>
                       </Link>
-                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=addresses" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=addresses" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg shop-menu-link transition-colors font-semibold">
                         <MapPin className="w-4 h-4 text-slate-400" />
                         <span>Saved Addresses</span>
                       </Link>
@@ -189,11 +199,11 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
 
                     <div className="py-1.5">
                       <p className="px-3 py-1 text-[9px] font-black text-slate-400 uppercase tracking-widest">Rewards & Perks</p>
-                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=coupons" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=coupons" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg shop-menu-link transition-colors font-semibold">
                         <Ticket className="w-4 h-4 text-slate-400" />
                         <span>Available Coupons</span>
                       </Link>
-                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=wallet" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                      <Link onClick={() => setActiveDropdown(null)} href="/?tab=wallet" className="flex items-center gap-2.5 px-3 py-1.5 rounded-lg shop-menu-link transition-colors font-semibold">
                         <Gift className="w-4 h-4 text-slate-400" />
                         <span>Claim Gift Cards</span>
                       </Link>
@@ -209,23 +219,23 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
               </div>
             </div>
           ) : (
-            <div className="relative hover-dropdown-group py-2" ref={accountRef}>
+            <div className="relative py-2" {...menuEvents("account")} ref={accountRef}>
               <button 
-                onClick={() => toggleDropdown("account")}
-                className="flex items-center gap-1.5 text-white/90 hover:text-[#C5A880] font-bold text-sm focus:outline-none transition-colors py-1 px-2 hover-underline-center cursor-pointer group"
+                aria-expanded={activeDropdown === "account"} onClick={() => toggleDropdown("account")}
+                className="shop-action"
               >
-                <User className="w-4 h-4 text-white/80 group-hover:text-[#C5A880]" />
+                <User className="w-4 h-4" />
                 <span>Account</span>
-                <ChevronDown className={`w-3.5 h-3.5 text-white/70 group-hover:text-[#C5A880] hover-dropdown-icon transition-transform duration-200 ${activeDropdown === "account" ? "rotate-180" : ""}`} />
+                <ChevronDown className={`w-3.5 h-3.5 hover-dropdown-icon transition-transform duration-200 ${activeDropdown === "account" ? "rotate-180" : ""}`} />
               </button>
               
               {/* Dropdown Panel */}
-              <div className={`absolute right-0 top-full pt-2 w-72 transition-all duration-200 transform z-50 hover-dropdown-panel ${
+              <div className={`absolute right-0 top-full pt-2 w-72 transition-[opacity,transform] duration-200 z-50 hover-dropdown-panel ${
                 activeDropdown === "account"
                   ? "opacity-100 visible translate-y-0"
-                  : "opacity-0 invisible translate-y-1"
+                  : "opacity-0 invisible pointer-events-none translate-y-1"
               }`}>
-                <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 text-slate-700 text-xs overflow-hidden p-4 relative text-left">
+                <div className="bg-white rounded-2xl shadow-xl border border-stone-200 text-slate-700 text-xs overflow-hidden p-4 relative text-left">
                   <div className="mb-4">
                     <p className="text-xs font-extrabold text-[#6F4E37] leading-none">Welcome to RentKart</p>
                     <p className="text-[10px] text-[#8D7B68] mt-1">Rent premium equipment and wedding venues.</p>
@@ -233,10 +243,10 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
                   
                   {/* Custom stacked buttons */}
                   <div className="grid grid-cols-2 gap-2 mb-4">
-                    <Link onClick={() => setActiveDropdown(null)} href="/login" className="flex items-center justify-center bg-[#E6E0F0] hover:bg-[#ded5eb] text-[#3C2A21] border border-[#C5A880] font-bold py-2 px-3 rounded-xl transition-colors text-center text-xs shadow-xs">
+                    <Link onClick={() => setActiveDropdown(null)} href="/login" className="flex items-center justify-center btn-beast font-bold py-2 px-3 rounded-xl transition-colors text-center text-xs shadow-xs">
                       Sign In
                     </Link>
-                    <Link onClick={() => setActiveDropdown(null)} href="/register" className="flex items-center justify-center bg-[#FAF5EF] hover:bg-white border border-[#E5E4E2] text-[#6F4E37] font-bold py-2 px-3 rounded-xl transition-colors text-center text-xs">
+                    <Link onClick={() => setActiveDropdown(null)} href="/register" className="flex items-center justify-center rk-secondary font-bold py-2 px-3 rounded-xl transition-colors text-center text-xs">
                       Register
                     </Link>
                   </div>
@@ -245,27 +255,27 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
                   
                   {/* Links List */}
                   <div className="space-y-1">
-                    <Link onClick={() => setActiveDropdown(null)} href="/login" className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                    <Link onClick={() => setActiveDropdown(null)} href="/login" className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg shop-menu-link transition-colors font-semibold">
                       <User className="w-4 h-4 text-slate-400" />
                       <span>My Profile</span>
                     </Link>
-                    <Link onClick={() => setActiveDropdown(null)} href="/login" className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                    <Link onClick={() => setActiveDropdown(null)} href="/login" className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg shop-menu-link transition-colors font-semibold">
                       <Package className="w-4 h-4 text-slate-400" />
                       <span>Orders</span>
                     </Link>
-                    <Link onClick={() => setActiveDropdown(null)} href="/login" className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                    <Link onClick={() => setActiveDropdown(null)} href="/login" className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg shop-menu-link transition-colors font-semibold">
                       <Heart className="w-4 h-4 text-slate-400" />
                       <span>Wishlist</span>
                     </Link>
-                    <Link onClick={() => setActiveDropdown(null)} href="/seller-center" className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                    <Link onClick={() => setActiveDropdown(null)} href="/seller-center" className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg shop-menu-link transition-colors font-semibold">
                       <Store className="w-4 h-4 text-slate-400" />
                       <span>Become a Seller</span>
                     </Link>
-                    <Link onClick={() => setActiveDropdown(null)} href="#support" className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                    <Link onClick={() => setActiveDropdown(null)} href="/contact" className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg shop-menu-link transition-colors font-semibold">
                       <Headphones className="w-4 h-4 text-slate-400" />
-                      <span>24x7 Customer Care</span>
+                      <span>Customer support</span>
                     </Link>
-                    <Link onClick={() => setActiveDropdown(null)} href="/login" className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                    <Link onClick={() => setActiveDropdown(null)} href="/login" className="flex items-center gap-2.5 px-2.5 py-2 rounded-lg shop-menu-link transition-colors font-semibold">
                       <Calendar className="w-4 h-4 text-slate-400" />
                       <span>Event Planner</span>
                     </Link>
@@ -276,36 +286,36 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
           )}
 
           {/* More Dropdown */}
-          <div className="relative hover-dropdown-group py-2" ref={moreRef}>
+          <div className="relative py-2" {...menuEvents("more")} ref={moreRef}>
             <button 
-              onClick={() => toggleDropdown("more")}
-              className="flex items-center gap-1.5 text-white/90 hover:text-[#C5A880] font-bold text-sm focus:outline-none transition-colors py-1 px-2 hover-underline-center cursor-pointer group"
+              aria-expanded={activeDropdown === "more"} onClick={() => toggleDropdown("more")}
+              className="shop-action"
             >
               <span>More</span>
-              <ChevronDown className={`w-3.5 h-3.5 text-white/70 group-hover:text-[#C5A880] hover-dropdown-icon transition-transform duration-200 ${activeDropdown === "more" ? "rotate-180" : ""}`} />
+              <ChevronDown className={`w-3.5 h-3.5 hover-dropdown-icon transition-transform duration-200 ${activeDropdown === "more" ? "rotate-180" : ""}`} />
             </button>
             
             {/* Dropdown Panel */}
-            <div className={`absolute right-0 top-full pt-2 w-64 transition-all duration-200 transform z-50 hover-dropdown-panel ${
+            <div className={`absolute right-0 top-full pt-2 w-64 transition-[opacity,transform] duration-200 z-50 hover-dropdown-panel ${
               activeDropdown === "more"
                 ? "opacity-100 visible translate-y-0"
-                : "opacity-0 invisible translate-y-1"
+                : "opacity-0 invisible pointer-events-none translate-y-1"
             }`}>
-              <div className="bg-white rounded-2xl shadow-2xl border border-slate-100 py-2.5 text-slate-700 text-xs overflow-hidden relative text-left">
+              <div className="bg-white rounded-2xl shadow-xl border border-stone-200 py-2.5 text-slate-700 text-xs overflow-hidden relative text-left">
                 <div className="py-1">
-                  <Link onClick={() => setActiveDropdown(null)} href="/seller-center" className="flex items-center gap-3 px-4 py-2.5 hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                  <Link onClick={() => setActiveDropdown(null)} href="/seller-center" className="flex items-center gap-3 px-4 py-2.5 shop-menu-link transition-colors font-semibold">
                     <Store className="w-4 h-4 text-slate-400" />
                     <span>Become a Seller</span>
                   </Link>
-                  <Link onClick={() => setActiveDropdown(null)} href="/?tab=notifications" className="flex items-center gap-3 px-4 py-2.5 hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                  <Link onClick={() => setActiveDropdown(null)} href="/?tab=notifications" className="flex items-center gap-3 px-4 py-2.5 shop-menu-link transition-colors font-semibold">
                     <Bell className="w-4 h-4 text-slate-400" />
                     <span>Notification Settings</span>
                   </Link>
-                  <Link onClick={() => setActiveDropdown(null)} href="#support" className="flex items-center gap-3 px-4 py-2.5 hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                  <Link onClick={() => setActiveDropdown(null)} href="/contact" className="flex items-center gap-3 px-4 py-2.5 shop-menu-link transition-colors font-semibold">
                     <Headphones className="w-4 h-4 text-slate-400" />
-                    <span>24x7 Customer Care</span>
+                    <span>Customer support</span>
                   </Link>
-                  <Link onClick={() => setActiveDropdown(null)} href={isLoggedIn ? "/?tab=event-planner" : "/login"} className="flex items-center gap-3 px-4 py-2.5 hover:bg-[#FAF5EF] hover:text-[#6F4E37] transition-colors font-semibold text-slate-600">
+                  <Link onClick={() => setActiveDropdown(null)} href={isLoggedIn ? "/?tab=event-planner" : "/login"} className="flex items-center gap-3 px-4 py-2.5 shop-menu-link transition-colors font-semibold">
                     <Calendar className="w-4 h-4 text-slate-400" />
                     <span>Event Planner</span>
                   </Link>

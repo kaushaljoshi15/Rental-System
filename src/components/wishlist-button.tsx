@@ -47,7 +47,7 @@ export function WishlistButton({ productId, initialIsWishlisted, className, vari
         card.style.transform = "scale(0.92) translateY(8px)"
         card.style.maxHeight = card.offsetHeight + "px"
         // Force reflow
-        card.offsetHeight
+        void card.offsetHeight
         card.style.maxHeight = "0px"
         card.style.padding = "0px"
         card.style.margin = "0px"
@@ -123,6 +123,7 @@ export function WishlistButton({ productId, initialIsWishlisted, className, vari
   return (
     <button
       onClick={handleToggle}
+      aria-pressed={variant === "trash" ? undefined : isWishlisted}
       className={cn(
         "transition-all duration-300 flex items-center justify-center shrink-0 active:scale-95 cursor-pointer",
         variant === "floating" && "absolute top-3 left-3 h-7 w-7 rounded-full bg-white/80 hover:bg-white text-slate-400 hover:text-rose-500 shadow-sm border border-slate-100 hover:scale-105 group",

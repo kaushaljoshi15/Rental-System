@@ -1,27 +1,10 @@
 import { auth } from "@/auth"
-/*  */import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata } from "next";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { SupportBot } from "@/components/support-bot";
-import { PageSpeedOptimizer, PageTransition } from "@/components/page-speed-optimizer";
-import { SecurityShield } from "@/components/security-shield";
 import { Suspense } from "react";
-import { prisma } from "@/lib/prisma";
 import { BottomNav } from "@/components/bottom-nav";
-import { LuxuryBackground } from "@/components/luxury-background";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://www.rentkart.shop"),
@@ -66,7 +49,7 @@ export const metadata: Metadata = {
     },
   },
   verification: {
-    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "YOUR_GOOGLE_VERIFICATION_TOKEN",
+    google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || undefined,
   },
   icons: {
     icon: [
@@ -102,26 +85,13 @@ export default async function RootLayout({
 
   return (
     <html lang="en" suppressHydrationWarning>
-      <head>
-        <link rel="preconnect" href="https://images.unsplash.com" crossOrigin="anonymous" />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-      </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className="font-sans antialiased"
       >
         <Providers>
-          <LuxuryBackground />
-          <SecurityShield />
-          <Suspense fallback={null}>
-            <PageSpeedOptimizer />
-          </Suspense>
-          <div className="pb-28 md:pb-0 min-h-screen flex flex-col">
-            <PageTransition>
+          <a className="skip-link" href="#content">Skip to content</a>
+          <div id="content" tabIndex={-1} className="min-h-screen flex flex-col">
               {children}
-            </PageTransition>
           </div>
           <Suspense fallback={null}>
             <SupportBot />
@@ -130,6 +100,10 @@ export default async function RootLayout({
             <BottomNav isLoggedIn={isLoggedIn} />
           </Suspense>
         </Providers>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
       </body>
     </html>
   );
