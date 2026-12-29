@@ -1,5 +1,6 @@
 'use client'
 
+import { toast } from "sonner"
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { cancelBookingAndRefund } from "@/actions/bookings"
@@ -20,6 +21,7 @@ export function CancelButton({ orderId, className }: { orderId: string, classNam
       const res = await cancelBookingAndRefund(orderId)
       if (res.success) {
         await refresh()
+        toast.info(res.message)
         setSuccess(true)
       } else {
         setError(res.message || "Failed to cancel booking")

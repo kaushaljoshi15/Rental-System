@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useTransition } from "react"
-import { MapPin, Home, Briefcase, Check, Plus, Loader2, X, AlertCircle } from "lucide-react"
+import { MapPin, Check, Plus, Loader2, X } from "lucide-react"
 import { updateProfile } from "@/actions/profile"
 import { Button } from "@/components/ui/button"
 import { useCustomer } from "@/context/customer-context"

@@ -1,5 +1,6 @@
 'use client'
 
+import { isDisplayImage } from "@/lib/listing-image"
 import { useTransition } from "react"
 import { Trash2, Minus, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -58,7 +59,7 @@ export function CartItem({ line, startDate, endDate }: CartItemProps) {
       
       {/* Product Image Block */}
       <div className="h-16 w-20 sm:h-18 sm:w-24 flex-shrink-0 overflow-hidden rounded-2xl bg-slate-50 border border-slate-200/50 relative shadow-sm transition-all duration-300 group-hover:shadow-md group-hover:scale-[1.01]">
-        {line.product.image ? (
+        {isDisplayImage(line.product.image) ? (
           <img 
             src={line.product.image} 
             alt={line.product.name} 

@@ -40,7 +40,6 @@ export function generateInvoiceHTML({
   createdAt,
   startDate,
   endDate,
-  paymentMethod,
   lines,
   customerName,
   customerEmail,
@@ -58,16 +57,19 @@ export function generateInvoiceHTML({
     month: "2-digit",
     year: "numeric"
   });
-  const totalDays = Math.max(1, Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)));
-
-  const companyName = vendorProfile.companyName || "RENTKART PARTNER";
-  const gstin = vendorProfile.gstin || "N/A";
-  const address = vendorProfile.address || "N/A";
-  const signature = vendorProfile.signature || "Authorized Signatory";
-
-  // Derive PAN from GSTIN if valid (GSTIN structure has PAN from index 2 to 12)
-  const pan = gstin && gstin.length >= 12 ? gstin.substring(2, 12) : "N/A";
-  const cin = "U51225TG1998PTC029666"; // Simulated CIN
+  const totalDays = calculateHallRent(1, start, end).totalDays
+  const escapeText = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;")
+  const companyName = escapeText(vendorProfile.companyName || "RENTKART PARTNER")
+  const gstin = escapeText(vendorProfile.gstin || "N/A")
+  const address = escapeText(vendorProfile.address || "N/A")
+  const signature = escapeText(vendorProfile.signature || "Authorized Signatory")
+  const pan = "N/A"
+  const cin = "N/A"
+  customerName = escapeText(customerName)
+  customerPhone = escapeText(customerPhone || "")
+  customerEmail = escapeText(customerEmail || "")
+  invoiceNumber = escapeText(invoiceNumber)
 
   // 1. Calculate original subtotal for the provided lines
   let originalSubtotal = 0;
@@ -108,7 +110,7 @@ export function generateInvoiceHTML({
     const taxableValue = Math.round((lineNetTotalWithTax - cgst - sgst) * 100) / 100;
 
     return {
-      name: line.product.name,
+      name: escapeText(line.product.name),
       quantity: line.quantity,
       dailyPrice: line.price,
       totalDays,
@@ -225,13 +227,13 @@ export function generateInvoiceHTML({
               </td>
               <td style="vertical-align: top; line-height: 1.6; padding: 12px;">
                 <strong style="color: #0f172a; font-size: 12px;">${customerName}</strong><br>
-                ${formatAddress(customerAddress)}<br>
+                ${escapeText(formatAddress(customerAddress))}<br>
                 <strong style="color: #0f172a;">Phone:</strong> ${customerPhone || "N/A"}<br>
                 <strong style="color: #0f172a;">Email:</strong> ${customerEmail || "N/A"}
               </td>
               <td style="vertical-align: top; line-height: 1.6; padding: 12px;">
                 <strong style="color: #0f172a; font-size: 12px;">${customerName}</strong><br>
-                ${formatAddress(customerAddress)}<br>
+                ${escapeText(formatAddress(customerAddress))}<br>
                 <strong style="color: #0f172a;">Delivery Type:</strong> Venue Access / Service Setup<br>
                 <span style="font-size: 10px; font-weight: bold; color: #475569; display: block; margin-top: 5px;">*Keep this invoice for event entry validation.</span>
               </td>

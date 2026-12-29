@@ -1,28 +1,15 @@
 'use client'
 
+import { isDisplayImage } from "@/lib/listing-image"
+import { calculateHallRent } from "@/lib/pricing"
 import { useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { addDays } from "date-fns"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { 
-  Sparkles, 
-  Calendar, 
-  DollarSign, 
-  Settings, 
-  ShieldCheck, 
-  AlertTriangle, 
-  HelpCircle, 
-  Info,
-  CheckCircle2, 
-  ArrowRight, 
-  ArrowLeft,
-  Briefcase,
-  Store,
-  ChevronRight,
-  TrendingDown,
-  ShoppingBag
-} from "lucide-react"
+Sparkles, Calendar, DollarSign, Settings, ShieldCheck, AlertTriangle, Info, CheckCircle2, ArrowRight, ArrowLeft, Briefcase, Store, ChevronRight, TrendingDown, ShoppingBag
+ } from "lucide-react"
 import { toast } from "sonner"
 import { addBundleToCart } from "@/actions/cart"
 import { useCustomer } from "@/context/customer-context"
@@ -58,7 +45,7 @@ interface EventPlannerProps {
   categories: Category[]
 }
 
-export function EventPlanner({ products, categories }: EventPlannerProps) {
+export function EventPlanner({ products }: EventPlannerProps) {
   const router = useRouter()
   const { refresh } = useCustomer()
   const [isPending, startTransition] = useTransition()
@@ -77,10 +64,6 @@ export function EventPlanner({ products, categories }: EventPlannerProps) {
   const [targetBudget, setTargetBudget] = useState(35000)
   const [durationDays, setDurationDays] = useState(2)
   const [guestCount, setGuestCount] = useState(150)
-  const [dateRange, setDateRange] = useState({
-    from: new Date(),
-    to: addDays(new Date(), 2)
-  })
 
   // Mapping item checkboxes to product categories
   const getCategorySlugsForNeed = (need: string): string[] => {
@@ -196,13 +179,16 @@ export function EventPlanner({ products, categories }: EventPlannerProps) {
   }
 
   const optimizedItems = runBudgetOptimization()
-  const baseSubtotal = optimizedItems.reduce((sum, item) => sum + item.product.priceDaily * durationDays, 0)
+  const start = new Date()
+  const end = addDays(start, durationDays - 1)
+  const categoryCount = new Set(optimizedItems.map(item => item.product.category?.id).filter(Boolean)).size
+  const baseSubtotal = optimizedItems.reduce((sum, item) => sum + calculateHallRent(item.product.priceDaily, start, end).total, 0)
 
   // Bundle discount calculations
   // 2 categories = 10%, 3+ categories = 15%
   let discountRate = 0
-  if (selectedNeeds.length === 2) discountRate = 0.10
-  else if (selectedNeeds.length >= 3) discountRate = 0.15
+  if (categoryCount === 2) discountRate = 0.10
+  else if (categoryCount >= 3) discountRate = 0.15
 
   const discountAmount = Math.round(baseSubtotal * discountRate)
   const finalDiscountedTotal = baseSubtotal - discountAmount
@@ -287,7 +273,7 @@ export function EventPlanner({ products, categories }: EventPlannerProps) {
 
       // Create the date range to match duration
       const fromDate = new Date()
-      const toDate = addDays(fromDate, durationDays)
+      const toDate = addDays(fromDate, durationDays - 1)
 
       const result = await addBundleToCart(itemsToCart, discountAmount, {
         from: fromDate,
@@ -556,7 +542,6 @@ export function EventPlanner({ products, categories }: EventPlannerProps) {
             {/* List of matched items */}
             <div className="space-y-4">
               {optimizedItems.map((item, idx) => {
-                const itemPrereq = getCompanyPrerequisites(item.product.name, item.product.category?.slug || "")
                 return (
                   <div 
                     key={idx}
@@ -572,7 +557,7 @@ export function EventPlanner({ products, categories }: EventPlannerProps) {
                     <div className="flex gap-4 items-start min-w-0 flex-1">
                       {/* Product Image */}
                       <div className="w-20 h-16 bg-slate-50 border border-slate-200/60 rounded-xl overflow-hidden shrink-0 flex items-center justify-center">
-                        {item.product.image ? (
+                        {isDisplayImage(item.product.image) ? (
                           <img src={item.product.image} alt={item.product.name} className="w-full h-full object-cover" />
                         ) : (
                           <Store className="w-6 h-6 text-slate-350 animate-pulse" />
@@ -602,7 +587,7 @@ export function EventPlanner({ products, categories }: EventPlannerProps) {
 
                     {/* Price column */}
                     <div className="text-right shrink-0 font-mono mt-2 md:mt-0">
-                      <p className="text-sm font-black text-slate-900">₹{(item.product.priceDaily * durationDays).toLocaleString()}</p>
+                      <p className="text-sm font-black text-slate-900">₹{calculateHallRent(item.product.priceDaily, start, end).total.toLocaleString()}</p>
                       <p className="text-[10px] text-slate-400 font-bold uppercase font-sans mt-0.5">₹{item.product.priceDaily.toLocaleString()}/day x {durationDays} Days</p>
                     </div>
 

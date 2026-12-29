@@ -1,287 +1,99 @@
-'use server'
+"use server"
 
-import { auth } from "@/auth"
-
-import { prisma } from "@/lib/prisma"
+import { Prisma } from "@prisma/client"
 import { revalidatePath } from "next/cache"
+import { actor } from "@/lib/access"
+import { prisma } from "@/lib/prisma"
+import { listingRate, rentalDay, rentalDates, bundleSavings, calculateHallRent } from "@/lib/pricing"
 
-// --- ADD TO CART (With Date Logic) ---
-export async function addToCart(productId: string, price: number, dateRange?: { from: Date, to: Date }) {
-  // 1. Check Auth
-  const session = await auth()
-  if (!session?.user?.email) {
-    return { success: false, message: "Please log in to rent items.", code: "UNAUTHORIZED" }
-  }
+type Range = { from: Date; to: Date }
+type Change =
+  | { kind: "add"; ids: string[]; bundle: boolean; range?: Range }
+  | { kind: "quantity"; lineId: string; quantity: number }
+  | { kind: "dates"; orderId: string; range: Range }
+  | { kind: "quote"; orderId: string }
+
+async function changeCart(change: Change) {
+  const customer = await actor("CUSTOMER")
+  if (!customer) return { success: false, code: "UNAUTHORIZED", message: "Please log in to rent items." }
 
   try {
-    // 2. Find User
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
-    })
-    
-    if (!user) return { success: false, message: "User not found." }
-
-    // 3. Find Active Quotation
-    let order = await prisma.rentalOrder.findFirst({
-      where: { 
-        userId: user.id,
-        status: "QUOTATION" 
-      },
-      include: { lines: true }
-    })
-
-    // --- HERE IS WHERE YOU SET THE RETURN TIME ---
-    // If dates are provided, use them. Otherwise, default to Today -> Tomorrow (1 Day).
-    const start = dateRange?.from || new Date()
-    const end = dateRange?.to || new Date(new Date().setDate(new Date().getDate() + 1)) 
-
-    if (!order) {
-      // Create new Quotation with the specific dates
-      order = await prisma.rentalOrder.create({
-        data: {
-          userId: user.id,
-          status: "QUOTATION",
-          startDate: start,
-          endDate: end, // <--- Return Date set here
-          totalAmount: 0,
-        },
-        include: { lines: true }
-      })
-    } else if (dateRange) {
-      // If order exists and user selected new dates, update the rental period
-      await prisma.rentalOrder.update({
-        where: { id: order.id },
-        data: { startDate: start, endDate: end }
-      })
-    }
-
-    // 4. Add Item or Increment Quantity
-    const existingLine = order.lines.find((line) => line.productId === productId)
-
-    if (existingLine) {
-      await prisma.orderLine.update({
-        where: { id: existingLine.id },
-        data: { quantity: existingLine.quantity + 1 }
-      })
-    } else {
-      await prisma.orderLine.create({
-        data: {
-          orderId: order.id,
-          productId: productId,
-          quantity: 1,
-          price: price
+    await prisma.$transaction(async tx => {
+      const where = { userId: customer.id, status: "QUOTATION" }
+      let order = await tx.rentalOrder.findFirst({ where })
+      if (!order) {
+        if (change.kind !== "add") throw new Error()
+        const today = rentalDay(new Date())
+        order = await tx.rentalOrder.create({ data: { ...where, startDate: today, endDate: today, totalAmount: 0 } })
+      }
+      if ("orderId" in change && order.id !== change.orderId) throw new Error()
+      const orderId = order.id
+      const range = "range" in change ? change.range : undefined
+      const startDate = rentalDay(range?.from ?? order.startDate)
+      const endDate = rentalDay(range?.to ?? order.endDate)
+      const days = rentalDates(startDate, endDate).length
+      if (change.kind !== "quantity" && startDate < rentalDay(new Date())) throw new Error()
+      let bundle = order.couponCode === "EVENT_BUNDLE"
+      if (change.kind === "quantity") {
+        const { lineId, quantity } = change
+        if (!lineId || !Number.isSafeInteger(quantity) || quantity < 0) throw new Error()
+        const line = { id: lineId, orderId }
+        if (quantity === 0) await tx.orderLine.delete({ where: line })
+        else await tx.orderLine.update({ where: line, data: { quantity } })
+      }
+      if (change.kind === "add") {
+        if (!change.ids.length || change.ids.length > 100) throw new Error()
+        if (change.bundle) await tx.orderLine.deleteMany({ where: { orderId } })
+        bundle = change.bundle
+        for (const productId of change.ids) {
+          if (!productId || typeof productId !== "string") throw new Error()
+          const product = await tx.product.findUniqueOrThrow({
+            where: { id: productId, isApproved: true, isRentable: true,
+              OR: [{ vendorId: null }, { vendor: { isVerifiedVendor: true } }] }
+          })
+          const line = await tx.orderLine.findFirst({ where: { productId, orderId } })
+          if (line) await tx.orderLine.update({ where: { id: line.id }, data: { quantity: { increment: 1 } } })
+          else await tx.orderLine.create({ data: { productId, orderId, quantity: 1, price: product.priceDaily } })
         }
+      }
+      const lines = await tx.orderLine.findMany({ where: { orderId }, include: { product: true } })
+      let totalAmount = 0
+      for (const line of lines) {
+        const { rate, minDays, maxDays } = listingRate(line.product, days)
+        if ((days < minDays || days > maxDays) && !(change.kind === "quantity" && change.quantity === 0)) throw new Error()
+        if (line.quantity > line.product.totalStock || !Number.isFinite(rate) || rate <= 0) throw new Error()
+        if (line.price !== rate) await tx.orderLine.update({ where: { id: line.id }, data: { price: rate } })
+        totalAmount += calculateHallRent(rate, startDate, endDate).total * line.quantity
+      }
+      const categories = new Set(lines.map(line => line.product.categoryId).filter(Boolean))
+      await tx.rentalOrder.update({
+        where: { id: orderId, ...where },
+        data: { startDate, endDate, totalAmount, status: change.kind === "quote" ? "PENDING" : where.status,
+          couponCode: bundle ? "EVENT_BUNDLE" : null, discountAmount: bundle ? bundleSavings(categories.size, totalAmount) : 0 }
       })
-    }
-
-    // 5. Update Order Total
-    const updatedLines = await prisma.orderLine.findMany({ where: { orderId: order.id } })
-    const newTotal = updatedLines.reduce((acc, item) => acc + (item.price * item.quantity), 0)
-    
-    await prisma.rentalOrder.update({
-      where: { id: order.id },
-      data: { totalAmount: newTotal }
-    })
-
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable })
     revalidatePath("/")
-    return { success: true, message: "Item added to quotation!" }
-
-  } catch (error) {
-    console.error("Add to Cart Error:", error)
-    return { success: false, message: "Something went wrong." }
+    return { success: true, message: "Cart updated." }
+  } catch {
+    return { success: false, message: "Cart not updated. Check your rental dates and available stock, then retry." }
   }
 }
 
-// --- REMOVE CART ITEM ---
+export async function addToCart(productId: string, _price: number, range?: Range) {
+  return changeCart({ kind: "add", ids: [productId], range, bundle: false })
+}
 export async function removeCartItem(lineId: string) {
-  try {
-    const line = await prisma.orderLine.findUnique({
-      where: { id: lineId },
-      include: { product: true }
-    })
-    
-    if (!line) return { success: false, message: "Item not found" }
-
-    await prisma.orderLine.delete({ where: { id: lineId } })
-
-    // Recalculate Total
-    const remainingLines = await prisma.orderLine.findMany({ 
-      where: { orderId: line.orderId } 
-    })
-    
-    const newTotal = remainingLines.reduce((acc, item) => acc + (item.price * item.quantity), 0)
-
-    await prisma.rentalOrder.update({
-      where: { id: line.orderId },
-      data: { totalAmount: newTotal }
-    })
-
-    revalidatePath("/")
-    return { success: true, message: "Item removed" }
-  } catch {
-    return { success: false, message: "Failed to remove item" }
-  }
+  return changeCart({ kind: "quantity", lineId, quantity: 0 })
 }
-
-// --- SUBMIT QUOTATION ---
 export async function submitQuotation(orderId: string) {
-  try {
-    await prisma.rentalOrder.update({
-      where: { id: orderId },
-      data: { status: "PENDING" }
-    })
-    revalidatePath("/")
-    return { success: true, message: "Quotation requested successfully!" }
-  } catch {
-    return { success: false, message: "Failed to submit quotation" }
-  }
+  return changeCart({ kind: "quote", orderId })
 }
-
-// --- ADD BUNDLE TO CART (For Event Planner) ---
-export async function addBundleToCart(
-  items: { productId: string; price: number }[],
-  discountAmount: number,
-  dateRange: { from: Date; to: Date }
-) {
-  // 1. Check Auth
-  const session = await auth()
-  if (!session?.user?.email) {
-    return { success: false, message: "Please log in to rent items.", code: "UNAUTHORIZED" }
-  }
-
-  try {
-    // 2. Find User
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
-    })
-    if (!user) return { success: false, message: "User not found." }
-
-    // 3. Delete existing QUOTATION order to clear any stale cart items
-    const activeOrder = await prisma.rentalOrder.findFirst({
-      where: { userId: user.id, status: "QUOTATION" }
-    })
-
-    if (activeOrder) {
-      await prisma.orderLine.deleteMany({
-        where: { orderId: activeOrder.id }
-      })
-    }
-
-    // 4. Create or update the order
-    let orderId = activeOrder?.id
-    if (!orderId) {
-      const newOrder = await prisma.rentalOrder.create({
-        data: {
-          userId: user.id,
-          status: "QUOTATION",
-          startDate: new Date(dateRange.from),
-          endDate: new Date(dateRange.to),
-          totalAmount: 0,
-          couponCode: "EVENT_BUNDLE",
-          discountAmount: discountAmount
-        }
-      })
-      orderId = newOrder.id
-    } else {
-      await prisma.rentalOrder.update({
-        where: { id: orderId },
-        data: {
-          startDate: new Date(dateRange.from),
-          endDate: new Date(dateRange.to),
-          couponCode: "EVENT_BUNDLE",
-          discountAmount: discountAmount
-        }
-      })
-    }
-
-    // 5. Add all bundle items
-    for (const item of items) {
-      await prisma.orderLine.create({
-        data: {
-          orderId: orderId,
-          productId: item.productId,
-          quantity: 1,
-          price: item.price
-        }
-      })
-    }
-
-    // 6. Update order total amount
-    const lines = await prisma.orderLine.findMany({ where: { orderId } })
-    const baseTotal = lines.reduce((acc, line) => acc + (line.price * line.quantity), 0)
-
-    await prisma.rentalOrder.update({
-      where: { id: orderId },
-      data: {
-        totalAmount: baseTotal
-      }
-    })
-
-    revalidatePath("/")
-    return { success: true, message: "Event bundle locked and added to your cart!" }
-  } catch (error) {
-    console.error("Add Bundle to Cart Error:", error)
-    return { success: false, message: "Failed to create event bundle in cart." }
-  }
+export async function addBundleToCart(items: { productId: string; price: number }[], _discount: number, range: Range) {
+  return changeCart({ kind: "add", ids: items.map(item => item.productId), range, bundle: true })
 }
-
-// --- UPDATE CART DATES ---
-export async function updateCartDates(orderId: string, fromDate: Date, toDate: Date) {
-  try {
-    await prisma.rentalOrder.update({
-      where: { id: orderId },
-      data: {
-        startDate: new Date(fromDate),
-        endDate: new Date(toDate)
-      }
-    })
-    revalidatePath("/")
-    return { success: true, message: "Rental window updated!" }
-  } catch (error) {
-    console.error("Update Cart Dates Error:", error)
-    return { success: false, message: "Failed to update rental window." }
-  }
+export async function updateCartDates(orderId: string, from: Date, to: Date) {
+  return changeCart({ kind: "dates", orderId, range: { from, to } })
 }
-
-// --- UPDATE CART ITEM QUANTITY ---
 export async function updateCartItemQuantity(lineId: string, quantity: number) {
-  if (quantity < 1) {
-    return removeCartItem(lineId)
-  }
-
-  try {
-    const line = await prisma.orderLine.findUnique({
-      where: { id: lineId },
-      include: { product: true }
-    })
-    
-    if (!line) return { success: false, message: "Item not found." }
-
-    if (quantity > line.product.totalStock) {
-      return { success: false, message: `Only ${line.product.totalStock} units available.` }
-    }
-
-    await prisma.orderLine.update({
-      where: { id: lineId },
-      data: { quantity }
-    })
-
-    // Recalculate Total
-    const remainingLines = await prisma.orderLine.findMany({ 
-      where: { orderId: line.orderId } 
-    })
-    
-    const newTotal = remainingLines.reduce((acc, item) => acc + (item.price * item.quantity), 0)
-
-    await prisma.rentalOrder.update({
-      where: { id: line.orderId },
-      data: { totalAmount: newTotal }
-    })
-
-    revalidatePath("/")
-    return { success: true, message: "Quantity updated!" }
-  } catch (error) {
-    console.error("Update Cart Item Quantity Error:", error)
-    return { success: false, message: "Failed to update quantity." }
-  }
+  return changeCart({ kind: "quantity", lineId, quantity })
 }

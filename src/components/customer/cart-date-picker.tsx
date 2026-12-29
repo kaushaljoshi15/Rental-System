@@ -8,7 +8,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover"
 import { Button } from "@/components/ui/button"
-import { Calendar as CalendarIcon, Loader2, Check, Edit2 } from "lucide-react"
+import { Calendar as CalendarIcon, Loader2, Check } from "lucide-react"
 import { DateRange } from "react-day-picker"
 import { updateCartDates } from "@/actions/cart"
 import { toast } from "sonner"

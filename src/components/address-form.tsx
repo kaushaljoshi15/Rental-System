@@ -7,23 +7,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
-import { Badge } from "@/components/ui/badge"
 import { 
-  MapPin, 
-  Home, 
-  Briefcase, 
-  Phone, 
-  Trash2, 
-  Edit2, 
-  MoreVertical, 
-  Check, 
-  Loader2, 
-  Plus, 
-  Navigation, 
-  CheckCircle2, 
-  X,
-  Map 
-} from "lucide-react"
+MapPin, Home, Briefcase, Phone, Loader2, Plus, Navigation, CheckCircle2, X, Map
+ } from "lucide-react"
 import mapboxgl from "mapbox-gl"
 import "mapbox-gl/dist/mapbox-gl.css"
 
@@ -66,7 +52,7 @@ export function AddressForm({ initialAddress }: AddressFormProps) {
       if (Array.isArray(parsed)) {
         return parsed as Address[]
       }
-    } catch (e) {
+    } catch {
       // Legacy address text is wrapped as single default address
       return [{
         id: "legacy-default",
@@ -76,7 +62,7 @@ export function AddressForm({ initialAddress }: AddressFormProps) {
         locality: "General Area",
         areaStreet: addressStr,
         city: "City Center",
-        state: "Delhi",
+        state: "Gujarat",
         landmark: "",
         altPhone: "",
         type: "HOME",
@@ -93,7 +79,7 @@ export function AddressForm({ initialAddress }: AddressFormProps) {
   const [msg, setMsg] = useState<{ success: boolean; text: string } | null>(null)
   
   // Action Menu dropdown track
-  const [activeMenuId, setActiveMenuId] = useState<string | null>(null)
+  const [, setActiveMenuId] = useState<string | null>(null)
 
   // Geolocation detector track
   const [detecting, setDetecting] = useState(false)
@@ -101,6 +87,26 @@ export function AddressForm({ initialAddress }: AddressFormProps) {
   // Mapbox Refs
   const mapRef = React.useRef<mapboxgl.Map | null>(null)
   const markerRef = React.useRef<mapboxgl.Marker | null>(null)
+
+  const [formData, setFormData] = useState({
+    name: "",
+    phone: "",
+    pincode: "",
+    locality: "",
+    areaStreet: "",
+    city: "",
+    state: "Gujarat",
+    landmark: "",
+    altPhone: "",
+    type: "HOME" as "HOME" | "WORK",
+    isDefault: false,
+    latitude: undefined as number | undefined,
+    longitude: undefined as number | undefined
+  })
+
+  const initialPoint = React.useEffectEvent(() => ({
+    lat: formData.latitude ?? 23.0225, lng: formData.longitude ?? 72.5714
+  }))
 
   // Initialize Mapbox Map
   useEffect(() => {
@@ -114,9 +120,8 @@ export function AddressForm({ initialAddress }: AddressFormProps) {
     }
 
     const timer = setTimeout(() => {
-      const defaultLat = formData.latitude || 23.0225 // Default Ahmedabad center
-      const defaultLng = formData.longitude || 72.5714
-
+      const { lat: defaultLat, lng: defaultLng } = initialPoint()
+      if (!process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN?.trim()) return
       mapboxgl.accessToken = process.env.NEXT_PUBLIC_MAPBOX_ACCESS_TOKEN || ""
       
       const mapContainer = document.getElementById("mapbox-pin-map")
@@ -181,22 +186,6 @@ export function AddressForm({ initialAddress }: AddressFormProps) {
   }, [showForm])
 
   // Form State
-  const [formData, setFormData] = useState({
-    name: "",
-    phone: "",
-    pincode: "",
-    locality: "",
-    areaStreet: "",
-    city: "",
-    state: "Delhi",
-    landmark: "",
-    altPhone: "",
-    type: "HOME" as "HOME" | "WORK",
-    isDefault: false,
-    latitude: undefined as number | undefined,
-    longitude: undefined as number | undefined
-  })
-
   useEffect(() => {
     setAddresses(parseAddresses(initialAddress))
   }, [initialAddress])
@@ -231,7 +220,7 @@ export function AddressForm({ initialAddress }: AddressFormProps) {
       locality: "",
       areaStreet: "",
       city: "",
-      state: "Delhi",
+      state: "Gujarat",
       landmark: "",
       altPhone: "",
       type: "HOME",
@@ -363,37 +352,10 @@ export function AddressForm({ initialAddress }: AddressFormProps) {
           markerRef.current.setLngLat([lng, lat])
         }
 
-        // Reverse Geocode using free OpenStreetMap Nominatim API
-        fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`)
-          .then(res => res.json())
-          .then(data => {
-            if (data && data.address) {
-              const addr = data.address
-              const road = addr.road || addr.suburb || addr.neighbourhood || ""
-              const city = addr.city || addr.town || addr.village || addr.county || "Ahmedabad"
-              const state = addr.state || "Gujarat"
-              const postcode = addr.postcode || ""
-              const locality = addr.suburb || addr.village || addr.residential || "GPS Location"
-
-              setFormData(prev => ({
-                ...prev,
-                pincode: postcode || prev.pincode,
-                locality: locality || prev.locality,
-                areaStreet: road || prev.areaStreet,
-                city: city || prev.city,
-                state: state || prev.state
-              }))
-              setMsg({ success: true, text: "Location pinned and address details autofilled!" })
-            }
-          })
-          .catch(() => {
-            setMsg({ success: true, text: "Coordinates pinned! Please input your details manually." })
-          })
-          .finally(() => {
-            setDetecting(false)
-          })
+        setDetecting(false)
+        setMsg({ success: true, text: "Pin saved. Confirm your street, city and postal code below." })
       },
-      (error) => {
+      () => {
         setDetecting(false)
         setMsg({ success: false, text: "Unable to detect location. Please check browser permissions." })
       },
@@ -449,7 +411,7 @@ export function AddressForm({ initialAddress }: AddressFormProps) {
                 <div className="space-y-1">
                   <h4 className="text-xs font-black text-slate-900 uppercase tracking-wide">No Address Saved</h4>
                   <p className="text-[11px] text-slate-500 leading-normal">
-                    You haven't saved any delivery or setup addresses yet. Click the button above to add one.
+                    You haven&apos;t saved any delivery or setup addresses yet. Click the button above to add one.
                   </p>
                 </div>
               </div>
@@ -664,7 +626,7 @@ export function AddressForm({ initialAddress }: AddressFormProps) {
                   <Input
                     id="city"
                     type="text"
-                    placeholder="e.g. New Delhi"
+                    placeholder="e.g. Ahmedabad"
                     value={formData.city}
                     onChange={(e) => setFormData({ ...formData, city: e.target.value })}
                     className="text-xs rounded-xl h-10 border-slate-200 focus-visible:ring-[#C5A880] focus-visible:border-[#C5A880] text-slate-900 bg-white placeholder:text-slate-400"

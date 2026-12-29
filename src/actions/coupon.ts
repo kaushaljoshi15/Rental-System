@@ -43,7 +43,7 @@ export async function validateCoupon(code: string, cartTotal?: number) {
       where: { code: uppercaseCode }
     })
 
-    if (!coupon) {
+    if (!coupon || (coupon.userId && coupon.userId !== user.id)) {
       return { success: false, message: "Coupon code does not exist." }
     }
 
@@ -74,8 +74,8 @@ export async function validateCoupon(code: string, cartTotal?: number) {
         discountValue: coupon.discountValue
       }
     }
-  } catch (error) {
-    console.error("Coupon validation error:", error)
+  } catch {
+    console.error("Coupon validation error:")
     return { success: false, message: "Failed to validate coupon." }
   }
 }

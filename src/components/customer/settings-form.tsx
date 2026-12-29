@@ -11,31 +11,10 @@ import { signOut } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 import { getRazorpayKeyId, initiateWalletRazorpayOrder } from "@/actions/payments"
-import { Badge } from "@/components/ui/badge"
 import { 
-  User, 
-  Phone, 
-  MapPin, 
-  Wallet, 
-  Plus, 
-  History, 
-  Ticket, 
-  Loader2, 
-  Camera, 
-  Check, 
-  ArrowUpRight, 
-  ArrowDownLeft, 
-  Copy,
-  ShieldCheck
-} from "lucide-react"
-
-const SAMPLE_COUPONS = [
-  { code: "WELCOME10", desc: "10% Off your total rental amount", type: "PERCENTAGE", val: 10 },
-  { code: "HALFOFF", desc: "Get 50% Off rental subtotal", type: "PERCENTAGE", val: 50 },
-  { code: "FLAT500", desc: "Flat ₹500 discount on rentals", type: "FIXED", val: 500 }
-]
+Wallet, Plus, History, Loader2, Camera, Check, ArrowUpRight, ArrowDownLeft
+ } from "lucide-react"
 
 interface SettingsFormProps {
   initialUser: {
@@ -91,7 +70,7 @@ const SmoothSpinner = () => (
 )
 
 export function SettingsForm({ initialUser, transactions: initialTransactions, defaultTab }: SettingsFormProps) {
-  const [activeTab, setActiveTab] = useState<"profile" | "wallet">(defaultTab || "profile")
+  const activeTab = defaultTab || "profile"
   const [rzpKey, setRzpKey] = useState<string | null>(null)
 
   useEffect(() => {
@@ -146,9 +125,9 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
     phoneNumber: initialUser.phoneNumber || "",
     address: initialUser.address || "",
     image: initialUser.image || AVATAR_PRESETS[0].url,
-    gender: (initialUser as any).gender || "",
-    birthday: (initialUser as any).birthday || "",
-    alternatePhone: (initialUser as any).alternatePhone || ""
+    gender: initialUser.gender || "",
+    birthday: initialUser.birthday || "",
+    alternatePhone: initialUser.alternatePhone || ""
   })
   const [profileLoading, setProfileLoading] = useState(false)
   const [profileMsg, setProfileMsg] = useState<{ success: boolean; text: string } | null>(null)
@@ -157,7 +136,6 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
   // Phone/OTP verification states
   const [isEditingPhone, setIsEditingPhone] = useState(false)
   const [phoneOtpSent, setPhoneOtpSent] = useState(false)
-  const [phoneOtp, setPhoneOtp] = useState("")
   const [otpLoading, setOtpLoading] = useState(false)
 
   const handleSavePhone = async () => {
@@ -181,7 +159,6 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
       if (saveRes.success) {
         setIsEditingPhone(false)
         setPhoneOtpSent(false)
-        setPhoneOtp("")
         toast.success("Phone number updated successfully!")
       } else {
         toast.error(saveRes.message || "Failed to save profile to database.")
@@ -197,7 +174,6 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
     setProfile({ ...profile, phoneNumber: initialUser.phoneNumber || "" })
     setIsEditingPhone(false)
     setPhoneOtpSent(false)
-    setPhoneOtp("")
   }
 
   // Email/OTP verification states
@@ -216,17 +192,7 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
       const res = await sendOtpAction("EMAIL", profile.email, "PROFILE_UPDATE")
       if (res.success) {
         setEmailOtpSent(true)
-        if (res.gatewayError) {
-          toast.warning(
-            `Sandbox Mode: Real-time Email failed. Use Sandbox OTP: ${res.otp}`,
-            {
-              description: res.gatewayError,
-              duration: 12000
-            }
-          )
-        } else {
-          toast.success("OTP sent successfully to your email!")
-        }
+        toast.success("OTP sent successfully to your email!")
       } else {
         toast.error(res.error || "Failed to send OTP.")
       }
@@ -249,7 +215,7 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
       if (res.success) {
         // Immediately save to profile database
         const saveRes = await updateProfile({
-          email: profile.email
+          email: profile.email, emailOtp
         })
         
         if (saveRes.success) {
@@ -297,7 +263,7 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
       } else {
         alert(res.message || "Failed to delete account.")
       }
-    } catch (e) {
+    } catch {
       alert("An unexpected error occurred while deleting your account.")
     } finally {
       setDeleteLoading(false)
@@ -326,7 +292,6 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
     return true
   })
 
-  const [copiedCode, setCopiedCode] = useState<string | null>(null)
 
   const handleProfileSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -370,13 +335,14 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
 
   const loadRazorpayScript = () => {
     return new Promise((resolve) => {
-      if ((window as any).Razorpay) {
+      if (window.Razorpay) {
         resolve(true)
         return
       }
       const script = document.createElement("script")
       script.src = "https://checkout.razorpay.com/v1/checkout.js"
-      script.onload = () => resolve(true)
+      const timeout = window.setTimeout(() => resolve(false), 15000)
+      script.onload = () => { window.clearTimeout(timeout); resolve(!!window.Razorpay) }
       script.onerror = () => resolve(false)
       document.body.appendChild(script)
     })
@@ -408,35 +374,9 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
       displayMethodName = "UPI"
     }
 
-    // 1. If Razorpay Key is not set or we are in Sandbox Mode, do simulated load instantly
-    const isLocalSandbox = !rzpKey || rzpKey.trim() === ""
-    if (isLocalSandbox) {
-      toast.info("Sandbox Mode: Simulating real-time wallet recharge...")
-      try {
-        const res = await addMoneyToWallet(amountNum, `Simulated ${displayMethodName}`)
-        if (res.success) {
-          setWalletBalance(res.balance ?? (walletBalance + amountNum))
-          setWalletMsg({ success: true, text: `Successfully loaded ₹${amountNum.toLocaleString()} into your wallet balance (Simulated).` })
-          setLoadAmount("")
-          
-          setWalletTransactions([
-            {
-              id: (res as any).transactionId || Math.random().toString(),
-              amount: amountNum,
-              type: "CREDIT",
-              description: `Loaded funds into wallet via Simulated ${displayMethodName}`,
-              createdAt: new Date()
-            },
-            ...walletTransactions
-          ])
-        } else {
-          setWalletMsg({ success: false, text: res.message || "Failed to load funds." })
-        }
-      } catch (err) {
-        setWalletMsg({ success: false, text: "An error occurred during payment simulation." })
-      } finally {
-        setWalletLoading(false)
-      }
+    if (!rzpKey) {
+      toast.error("Wallet recharge is unavailable.")
+      setWalletLoading(false)
       return
     }
 
@@ -449,9 +389,9 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
     }
 
     // Initiate Razorpay order from server
-    const gatewayOrder = await initiateWalletRazorpayOrder(amountNum)
-    if (!gatewayOrder.success || !gatewayOrder.id) {
-      toast.error(gatewayOrder.message || "Failed to initiate payment gateway order.")
+    const gatewayOrder = await initiateWalletRazorpayOrder(amountNum).catch(() => null)
+    if (!gatewayOrder?.success || !gatewayOrder.id) {
+      toast.error(gatewayOrder?.message || "Failed to initiate payment gateway order.")
       setWalletLoading(false)
       return
     }
@@ -463,10 +403,13 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
       name: "RentKart",
       description: `Load ₹${amountNum} to RentKart Virtual Wallet`,
       order_id: gatewayOrder.id,
-      handler: async function (response: any) {
+      handler: async function (response: RazorpayResponse) {
         setWalletLoading(true)
         try {
-          const res = await addMoneyToWallet(amountNum, `Razorpay ${displayMethodName}`)
+          const res = await addMoneyToWallet({
+            razorpayPaymentId: response.razorpay_payment_id, razorpayOrderId: response.razorpay_order_id,
+            razorpaySignature: response.razorpay_signature
+          })
           if (res.success) {
             setWalletBalance(res.balance ?? (walletBalance + amountNum))
             toast.success(`Successfully loaded ₹${amountNum.toLocaleString()} into your wallet!`)
@@ -486,7 +429,7 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
           } else {
             toast.error(res.message || "Recharge verification failed.")
           }
-        } catch (err) {
+        } catch {
           toast.error("Failed to credit funds to your wallet.")
         } finally {
           setWalletLoading(false)
@@ -506,18 +449,12 @@ export function SettingsForm({ initialUser, transactions: initialTransactions, d
     }
 
     try {
-      const rzp = new (window as any).Razorpay(options)
+      const rzp = new window.Razorpay!(options)
       rzp.open()
-    } catch (err) {
+    } catch {
       toast.error("Razorpay SDK initialization failed.")
       setWalletLoading(false)
     }
-  }
-
-  const copyCoupon = (code: string) => {
-    navigator.clipboard.writeText(code)
-    setCopiedCode(code)
-    setTimeout(() => setCopiedCode(null), 2000)
   }
 
   return (

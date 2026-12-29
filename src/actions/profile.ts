@@ -1,5 +1,8 @@
 'use server'
 
+import { reconcileCapture } from "@/lib/reconciliation"
+import { verifyCheckoutSignature, type Proof } from "@/lib/gateway"
+import { publicVendor, actor } from "@/lib/access"
 import { auth } from "@/auth"
 
 import { prisma, prismaRetry } from "@/lib/prisma"
@@ -15,6 +18,7 @@ export async function updateProfile(data: {
   gender?: string
   birthday?: string
   alternatePhone?: string
+  emailOtp?: string
   email?: string
 }) {
   const session = await auth()
@@ -30,6 +34,24 @@ export async function updateProfile(data: {
   const validatedData = validation.data
 
   try {
+    if (validatedData.email !== undefined) {
+      const email = validatedData.email.trim().toLowerCase()
+      if (!email) return { success: false, message: "Enter your email address." }
+      if (email !== session.user.email) {
+        if (!data.emailOtp) return { success: false, message: "Email verification is required." }
+        const used = await prisma.otpVerification.deleteMany({
+          where: { value: email, type: "EMAIL", attempts: { lt: 5 }, otp: data.emailOtp, expiresAt: { gt: new Date() } }
+        })
+        if (used.count !== 1) {
+          await prisma.otpVerification.updateMany({
+            where: { value: email, type: "EMAIL", attempts: { lt: 5 }, expiresAt: { gt: new Date() } },
+            data: { attempts: { increment: 1 } }
+          })
+          return { success: false, message: "Invalid or expired code." }
+        }
+      }
+      validatedData.email = email
+    }
     const updatedUser = await prisma.user.update({
       where: { email: session.user.email },
       data: {
@@ -41,7 +63,7 @@ export async function updateProfile(data: {
         birthday: validatedData.birthday,
         alternatePhone: validatedData.alternatePhone,
         email: validatedData.email
-      } as any
+      }
     })
 
     revalidatePath("/")
@@ -50,74 +72,27 @@ export async function updateProfile(data: {
       phoneNumber: updatedUser.phoneNumber,
       address: updatedUser.address,
       image: updatedUser.image,
-      gender: (updatedUser as any).gender,
-      birthday: (updatedUser as any).birthday,
-      alternatePhone: (updatedUser as any).alternatePhone,
+      gender: updatedUser.gender,
+      birthday: updatedUser.birthday,
+      alternatePhone: updatedUser.alternatePhone,
       email: updatedUser.email
     } }
-  } catch (error) {
-    console.error("Profile update error:", error)
+  } catch {
+    console.error("Profile update error:")
     return { success: false, message: "Failed to update profile." }
   }
 }
 
-// Add money to wallet (mock transaction)
-export async function addMoneyToWallet(amount: number, paymentMethod: string) {
-  const session = await auth()
-  if (!session?.user?.email) {
-    return { success: false, message: "Unauthorized." }
-  }
-
-  if (amount <= 0) {
-    return { success: false, message: "Amount must be greater than zero." }
-  }
-
+export async function addMoneyToWallet(proof: Proof) {
   try {
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email }
-    })
-
-    if (!user) {
-      return { success: false, message: "User not found." }
-    }
-
-    const updatedUser = await prismaRetry(() => prisma.$transaction(async (tx) => {
-      const u = await tx.user.update({
-        where: { id: user.id },
-        data: {
-          walletBalance: {
-            increment: amount
-          }
-        }
-      })
-
-      await tx.walletTransaction.create({
-        data: {
-          userId: user.id,
-          amount: amount,
-          type: "CREDIT",
-          description: `Loaded funds into wallet via ${paymentMethod}`
-        }
-      })
-
-      await tx.notification.create({
-        data: {
-          userId: user.id,
-          title: "Wallet Recharge Successful",
-          message: `₹${amount.toLocaleString()} has been successfully credited to your RentKart wallet via ${paymentMethod}.`,
-          type: "TRANSACTION",
-          isRead: false
-        }
-      })
-
-      return u
-    }))
-
+    const user = await actor("CUSTOMER")
+    if (!user) throw new Error()
+    verifyCheckoutSignature(proof)
+    const result = await reconcileCapture(proof.razorpayOrderId, proof.razorpayPaymentId, { userId: user.id })
     revalidatePath("/")
-    return { success: true, message: `Successfully added ₹${amount} to wallet.`, balance: updatedUser.walletBalance }
-  } catch (error) {
-    console.error("Add money error:", error)
-    return { success: false, message: "Failed to add money to wallet." }
+    return { success: true, balance: result.balance }
+  } catch {
+    return { success: false, message: "Could not verify this recharge. Check wallet history before trying again." }
   }
 }
 
@@ -137,6 +112,10 @@ export async function deleteAccount() {
     }
 
     await prismaRetry(() => prisma.$transaction(async (tx) => {
+      if (user.role !== "CUSTOMER" || user.walletBalance !== 0 ||
+          await tx.rentalOrder.count({ where: { userId: user.id, status: { not: "QUOTATION" } } })) {
+        throw new Error("Account requires support review")
+      }
       // 1. Delete notifications
       await tx.notification.deleteMany({
         where: { userId: user.id }
@@ -174,8 +153,8 @@ export async function deleteAccount() {
     }))
 
     return { success: true, message: "Account deleted successfully." }
-  } catch (error) {
-    console.error("Account delete error:", error)
+  } catch {
+    console.error("Account delete error:")
     return { success: false, message: "Failed to delete account. Please try again." }
   }
 }
@@ -190,10 +169,13 @@ export async function getCustomerDashboardData() {
     const email = session.user.email
     const user = await prisma.user.findUnique({
       where: { email },
-      include: {
+      select: {
+        id: true, name: true, email: true, phoneNumber: true, alternatePhone: true,
+        birthday: true, gender: true, address: true, image: true, walletBalance: true,
+        createdAt: true, role: true, emailVerified: true,
         orders: {
           where: { status: { not: "QUOTATION" } },
-          include: { lines: { include: { product: { include: { vendor: true } } } }, invoice: true },
+          include: { lines: { include: { product: { include: { vendor: { select: publicVendor } } } } }, invoice: true },
           orderBy: { createdAt: 'desc' }
         },
         walletTransactions: {
@@ -274,7 +256,7 @@ export async function getCustomerDashboardData() {
       where: { userId: user.id },
       include: {
         product: {
-          include: { category: true, vendor: true }
+          include: { category: true, vendor: { select: publicVendor } }
         }
       },
       orderBy: { createdAt: "desc" }
@@ -287,9 +269,9 @@ export async function getCustomerDashboardData() {
       }
     });
 
-    const cartCount = cart ? cart.lines.reduce((acc: number, line: any) => acc + line.quantity, 0) : 0;
-    const wishlistItems = wishlistData.map((item: any) => item.product).filter(Boolean);
-    const userWishlistProductIds = wishlistData.map((item: any) => item.productId);
+    const cartCount = cart ? cart.lines.reduce((acc: number, line) => acc + line.quantity, 0) : 0;
+    const wishlistItems = wishlistData.map((item) => item.product).filter(Boolean);
+    const userWishlistProductIds = wishlistData.map((item) => item.productId);
 
     return {
       success: true,
@@ -303,8 +285,8 @@ export async function getCustomerDashboardData() {
         confirmedOrdersCount
       }
     }
-  } catch (error) {
-    console.error("Error getting customer dashboard data:", error)
+  } catch {
+    console.error("Error getting customer dashboard data:")
     return { success: false, message: "Failed to load dashboard data." }
   }
 }

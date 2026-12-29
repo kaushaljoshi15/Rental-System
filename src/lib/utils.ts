@@ -21,7 +21,7 @@ export function formatAddress(addressStr: string | null | undefined): string {
       ].filter(Boolean)
       return parts.join(", ")
     }
-  } catch (e) {
+  } catch {
     // Return original string if it is not valid JSON
   }
   return addressStr

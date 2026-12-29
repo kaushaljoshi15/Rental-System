@@ -4,8 +4,10 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { useSession } from "next-auth/react"
 import { getCustomerDashboardData } from "@/actions/profile"
 
+export type CustomerData = NonNullable<Awaited<ReturnType<typeof getCustomerDashboardData>>["data"]>
+
 interface CustomerContextType {
-  customerData: any | null
+  customerData: CustomerData | null
   loading: boolean
   cartCount: number
   wishlistProductIds: string[]
@@ -22,11 +24,11 @@ const CustomerContext = createContext<CustomerContextType>({
 
 export function CustomerProvider({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession()
-  const [customerData, setCustomerData] = useState<any | null>(null)
+  const [customerData, setCustomerData] = useState<CustomerData | null>(null)
   const [loading, setLoading] = useState<boolean>(false)
 
   const refresh = useCallback(async () => {
-    if (status !== "authenticated") {
+    if (status !== "authenticated" || !session?.user?.id || session.user.role !== "CUSTOMER") {
       setCustomerData(null)
       return
     }
@@ -44,7 +46,7 @@ export function CustomerProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setLoading(false)
     }
-  }, [status])
+  }, [status, session?.user?.role, session?.user?.id])
 
   useEffect(() => {
     if (status === "authenticated") {

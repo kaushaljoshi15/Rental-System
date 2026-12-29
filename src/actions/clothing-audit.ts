@@ -2,7 +2,8 @@
 
 import { auth } from "@/auth"
 import { prisma } from "@/lib/prisma"
-import { refundRazorpayPayment } from "./payments"
+import { recordRefund } from "@/lib/reconciliation"
+import { gateway } from "@/lib/gateway"
 
 export type AuditStainCategory = 
   | "FREE_NORMAL" 
@@ -31,14 +32,14 @@ export interface ClothingAuditResult {
 /**
  * Executes warehouse stain & damage audit upon clothing return.
  * Deducts fair dry-cleaning or repair fees based on RentKart Clothing Security Rule #2,
- * auto-generates a photo breakdown sent via WhatsApp, and triggers Razorpay deposit refund.
+ * records inspection notes and refunds the balance through the appropriate channel.
  */
 export async function processWarehouseClothingAudit(
   input: ClothingAuditInput
 ): Promise<ClothingAuditResult> {
   try {
     const session = await auth()
-    if (!session?.user?.email) {
+    if (session?.user?.role !== "ADMIN") {
       return { success: false, message: "Unauthorized. Staff login required." }
     }
 
@@ -46,7 +47,6 @@ export async function processWarehouseClothingAudit(
     const order = await prisma.rentalOrder.findUnique({
       where: { id: input.orderId },
       include: {
-        user: true,
         payments: {
           where: { status: "SUCCESS" },
           orderBy: { createdAt: "desc" },
@@ -55,7 +55,7 @@ export async function processWarehouseClothingAudit(
       }
     })
 
-    if (!order) {
+    if (!order || !["RETURNED", "COMPLETED"].includes(order.status)) {
       return { success: false, message: "Order not found." }
     }
 
@@ -86,49 +86,37 @@ export async function processWarehouseClothingAudit(
         break
     }
 
+    if (!categoryTitle || !Number.isFinite(deductionAmount) || deductionAmount < 0) return { success: false, message: "Invalid deduction." }
     // Clamp deduction to total security deposit amount
     deductionAmount = Math.min(deductionAmount, totalDeposit)
     const refundAmount = Math.max(0, totalDeposit - deductionAmount)
 
-    // 1. Process Razorpay Deposit Refund if deposit was collected
-    let refundId: string | undefined = undefined
     const payment = order.payments[0]
-
-    if (payment && payment.transactionId && refundAmount > 0) {
-      const refundRes = await refundRazorpayPayment({
-        paymentId: payment.transactionId,
-        amountInRupees: refundAmount,
-        reason: `RentKart Deposit Refund (Audit: ${categoryTitle})`,
-        notes: {
-          orderId: order.id,
-          deductionAmount: deductionAmount.toString(),
-          stainCategory: input.category
-        }
-      })
-
-      if (refundRes.success) {
-        refundId = refundRes.refundId
+    if (!payment || !["RAZORPAY", "WALLET", "CASH"].includes(payment.gateway) || refundAmount > payment.amount)
+      return { success: false, message: "Payment requires review." }
+    const online = payment.gateway === "RAZORPAY"
+    const entry = await prisma.$transaction(async tx => {
+      await tx.payment.update({ where: { id: payment.id, status: "SUCCESS" }, data: { status: "DEPOSIT_AUDITED" } })
+      if (!refundAmount) return null
+      if (!online) {
+        await tx.user.update({ where: { id: order.userId }, data: { walletBalance: { increment: refundAmount } } })
+        await tx.walletTransaction.create({ data: { userId: order.userId, amount: refundAmount, type: "CREDIT", description: "Deposit return " + order.id } })
       }
-    }
-
-    // 2. Prepare WhatsApp notification payload for Customer (Golden Rule: Always send photo breakdown before deducting)
-    const customerPhone = order.user.phoneNumber || ""
-    let whatsAppSent = false
-
-    if (customerPhone) {
-      const breakdownMsg = deductionAmount > 0
-        ? `Hi ${order.user.name}! 🙏 Your outfit return inspection for Order #${order.id.slice(-6).toUpperCase()} is complete.\n\n` +
-          `📌 Inspection Finding: ${categoryTitle}\n` +
-          `💰 Security Deposit: ₹${totalDeposit}\n` +
-          `⚠️ Deduction: ₹${deductionAmount}\n` +
-          `✅ Refund Processed: ₹${refundAmount} (Ref: ${refundId || 'Processing'})\n\n` +
-          `📷 Photos attached. The refund will reflect in your account within 48 hours.`
-        : `Hi ${order.user.name}! 🎉 Your outfit return inspection for Order #${order.id.slice(-6).toUpperCase()} is 100% CLEAN & COMPLETE!\n\n` +
-          `💰 100% Security Deposit Refunded: ₹${totalDeposit} via Razorpay.\n` +
-          `Thank you for renting with RentKart Ahmedabad!`
-
-      console.log(`[WhatsApp Business API] Sent message to ${customerPhone}:\n${breakdownMsg}`)
-      whatsAppSent = true
+      return tx.refund.create({ data: { paymentId: payment.id, amount: refundAmount, reason: categoryTitle, status: online ? "PENDING" : "SUCCESS" } })
+    })
+    let refundId = entry?.id
+    let pending = false
+    if (online && entry) {
+      try {
+        const result = await gateway().payments.refund(payment.transactionId, {
+          amount: Math.round(refundAmount * 100), receipt: entry.id
+        })
+        await recordRefund(result)
+        refundId = result.id
+        pending = result.status !== "processed"
+      } catch {
+        pending = true
+      }
     }
 
     // 3. Create Audit Trail Log in DB
@@ -152,19 +140,17 @@ export async function processWarehouseClothingAudit(
 
     return {
       success: true,
-      message: deductionAmount > 0
-        ? `Inspection completed. ₹${deductionAmount} deducted and ₹${refundAmount} deposit refunded via Razorpay.`
-        : `100% clean return verified! Full ₹${refundAmount} deposit refunded via Razorpay.`,
+      message: pending ? "Inspection recorded. Deposit refund needs verification." : "Inspection recorded. Deposit refund amount ₹" + refundAmount.toLocaleString(),
       refundId,
       refundedAmount: refundAmount,
       deductedAmount: deductionAmount,
-      whatsAppSent
+      whatsAppSent: false
     }
-  } catch (error) {
-    console.error("Error in processWarehouseClothingAudit:", error)
+  } catch {
+    console.error("Error in processWarehouseClothingAudit:")
     return {
       success: false,
-      message: error instanceof Error ? error.message : "Failed to execute clothing inspection audit."
+      message: "Inspection requires review. Check refund history before retrying."
     }
   }
 }

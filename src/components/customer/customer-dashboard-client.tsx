@@ -1,34 +1,15 @@
 'use client'
 
+import { isDisplayImage } from "@/lib/listing-image"
 import React from "react"
 import Link from "next/link"
 import { useCustomer } from "@/context/customer-context"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import {
-  Package,
-  Heart,
-  Bell,
-  Calendar as CalendarIcon,
-  User,
-  MapPin,
-  CreditCard,
-  Ticket,
-  Gift,
-  Phone,
-  LogOut,
-  ChevronRight,
-  HelpCircle,
-  Store,
-  ArrowLeft,
-  ShoppingBag,
-  Star,
-  Building,
-  Minus,
-  Plus,
-  Clock
-} from "lucide-react"
+Package, Heart, Bell, Calendar as CalendarIcon, User, MapPin, CreditCard, Ticket, Gift, Phone, LogOut, ChevronRight, HelpCircle, Store, ShoppingBag, Building, Minus, Plus, Clock
+ } from "lucide-react"
 import { SettingsForm } from "@/components/customer/settings-form"
 import { AVATAR_PRESETS } from "@/lib/avatars"
 import { AddressForm } from "@/components/address-form"
@@ -51,25 +32,12 @@ import { toast } from "sonner"
 
 interface CustomerDashboardClientProps {
   activeTab: string
-  allCategories: any[]
-  allProductsForSearch: any[]
-  searchParams: any
+  allCategories: React.ComponentProps<typeof EventPlanner>["categories"]
+  allProductsForSearch: React.ComponentProps<typeof EventPlanner>["products"]
+  searchParams: { orderId?: string; tab?: string }
 }
 
 // Helpers
-const getSimulatedRating = (id: string) => {
-  const charCodeSum = id.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0)
-  const rating = 4.0 + (charCodeSum % 10) * 0.1
-  const reviewsCount = 15 + (charCodeSum % 200)
-  return { rating: rating.toFixed(1), count: reviewsCount }
-}
-
-const getSimulatedMRP = (price: number) => {
-  const mrp = Math.round(price * 1.35)
-  const discount = Math.round(((mrp - price) / mrp) * 100)
-  return { mrp, discount }
-}
-
 export function CustomerDashboardClient({
   activeTab,
   allCategories,
@@ -100,7 +68,13 @@ export function CustomerDashboardClient({
     })
   }
 
-  if (loading || !customerData) {
+  if (!loading && !customerData) return (
+    <main className="mx-auto my-24 text-center space-y-4">
+      <p>We could not load your account.</p>
+      <Button onClick={refresh}>Retry</Button>
+    </main>
+  )
+  if (!customerData) {
     return (
       <div className="flex-1 flex flex-col items-center justify-center py-32 space-y-4">
         <div className="relative w-16 h-16 flex items-center justify-center">
@@ -225,7 +199,7 @@ export function CustomerDashboardClient({
 
                         {/* Cart Items Loop */}
                         <div className="p-6 divide-y divide-slate-100">
-                          {cart.lines.map((line: any) => (
+                          {cart.lines.map((line) => (
                             <CartItem
                               key={line.id}
                               line={line}
@@ -458,7 +432,7 @@ export function CustomerDashboardClient({
               {/* Tab: Account (Mobile consolidated Account Dashboard) */}
               {activeTab === "account" && (
                 <>
-                  <div className="md:hidden space-y-6 animate-in fade-in duration-300">
+                  <div className="md:hidden pt-4 space-y-6 animate-in fade-in duration-300">
                     {/* Profile Header */}
                     <div className="bg-[#0F172A] text-slate-100 rounded-3xl p-6 border border-slate-800 shadow-[0_8px_30px_rgb(0,0,0,0.12)] relative overflow-hidden">
                       <div className="absolute top-0 right-0 w-32 h-32 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -664,7 +638,7 @@ export function CustomerDashboardClient({
               {activeTab === "orders" && (() => {
                 const selectedOrderId = searchParams.orderId;
                 const selectedOrder = selectedOrderId
-                  ? user.orders.find((o: any) => o.id === selectedOrderId)
+                  ? user.orders.find((o) => o.id === selectedOrderId)
                   : null;
 
                 if (selectedOrder) {
@@ -700,11 +674,11 @@ export function CustomerDashboardClient({
                             <Package className="w-4 h-4 text-[#C5A880]" /> Items Rented
                           </h3>
                           <div className="space-y-3">
-                            {selectedOrder.lines.map((line: any) => (
+                            {selectedOrder.lines.map((line) => (
                               <div key={line.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-100/85 shadow-xs hover:border-slate-200/80 transition-all">
                                 <div className="flex gap-3 items-center min-w-0">
                                   <div className="w-14 h-14 bg-slate-50 border border-slate-200/60 rounded-xl overflow-hidden shrink-0 flex items-center justify-center">
-                                    {line.product.image ? (
+                                    {isDisplayImage(line.product.image) ? (
                                       <img src={line.product.image} alt={line.product.name} className="w-full h-full object-cover" />
                                     ) : (
                                       <Building className="w-5 h-5 text-slate-350" />
@@ -933,8 +907,8 @@ export function CustomerDashboardClient({
 
               {/* Tab: Wishlist */}
               {activeTab === "wishlist" && (
-                <div className="space-y-6">
-                  <div className="flex justify-between items-center border-b border-slate-200/60 pb-4">
+                <div className="pt-4 md:pt-0 space-y-6">
+                  <div className="hidden md:flex justify-between items-center border-b border-slate-200/60 pb-4">
                     <div>
                       <h1 className="text-xl font-bold text-slate-900 tracking-tight uppercase">My Wishlist</h1>
                       <p className="text-slate-505 text-xs mt-0.5">Quickly access items you highlighted for future bookings.</p>
@@ -947,7 +921,7 @@ export function CustomerDashboardClient({
                   </div>
 
                   {wishlistItems.length === 0 ? (
-                    <div className="bg-gradient-to-br from-white to-slate-50/50 border border-slate-200/60 shadow-sm rounded-3xl p-10 flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-5">
+                    <div className="bg-gradient-to-br from-white to-slate-50/50 border border-slate-200/60 shadow-sm rounded-3xl p-6 md:p-10 flex flex-col items-center justify-center text-center max-w-md mx-auto space-y-5">
                       <div className="relative flex items-center justify-center w-20 h-20">
                         <div className="absolute inset-0 border border-dashed border-[#C5A880]/40 rounded-full animate-[spin_20s_linear_infinite]" />
                         <div className="h-14 w-14 bg-slate-900 border border-slate-800 text-white rounded-2xl flex items-center justify-center shadow-md">
@@ -955,24 +929,19 @@ export function CustomerDashboardClient({
                         </div>
                       </div>
                       <div className="space-y-1.5">
-                        <span className="text-[9px] bg-amber-500/10 text-[#C5A880] px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider">Wishlist Empty</span>
-                        <h3 className="text-base font-black text-slate-900 uppercase tracking-wide mt-2">Your Wishlist is Empty</h3>
-                        <p className="text-xs text-slate-505 max-w-xs mx-auto leading-relaxed font-semibold">
-                          Save rentable assets here to make selecting and scheduling items for future bookings and checkouts easy!
+                        <h3 className="text-lg font-bold text-[var(--rk-ink)]">No saved rentals yet</h3>
+                        <p className="text-sm text-slate-600 max-w-xs mx-auto leading-relaxed font-semibold">
+                          Tap the heart on a rental to save it here.
                         </p>
                       </div>
-                      <Link href="/">
-                        <Button className="bg-primary hover:bg-[#C5A880] hover:text-[#0F172A] text-white font-extrabold text-xs rounded-xl h-10 px-6 cursor-pointer shadow-sm hover:scale-[1.02] transition-all duration-200">
-                          Browse Products
-                        </Button>
+                      <Link href="/#catalog-grid" className="btn-beast px-6 py-3 text-sm font-bold">
+                        Browse rentals
                       </Link>
                     </div>
                   ) : (
                     <Card className="border border-slate-200/60 shadow-xs rounded-2xl overflow-hidden bg-white">
                       <div className="divide-y divide-slate-100 flex flex-col">
-                        {wishlistItems.map((product: any) => {
-                          const { rating, count } = getSimulatedRating(product.id)
-                          const { mrp, discount } = getSimulatedMRP(product.priceDaily)
+                        {wishlistItems.map((product) => {
                           const isAvailable = product.totalStock > 0
 
                           return (
@@ -983,7 +952,7 @@ export function CustomerDashboardClient({
                               <div className="flex flex-col sm:flex-row gap-5 items-center sm:items-start flex-grow min-w-0 w-full sm:w-auto">
                                 <div className="shrink-0 text-center select-none">
                                   <Link href={`/products/${product.id}`} className="block relative w-28 h-20 bg-slate-50 border border-slate-150 rounded-xl overflow-hidden shadow-xs hover:scale-[1.02] transition-transform">
-                                    {product.image && product.image.startsWith("http") ? (
+                                    {isDisplayImage(product.image) ? (
                                       <img
                                         src={product.image}
                                         alt={product.name}
@@ -1016,9 +985,7 @@ export function CustomerDashboardClient({
                                     </Badge>
 
                                     <div className="flex items-center text-white bg-emerald-700 px-1.5 py-0.5 rounded text-[10px] font-bold shadow-xs">
-                                      {rating} <Star className="w-2.5 h-2.5 fill-current ml-0.5 shrink-0" />
                                     </div>
-                                    <span className="text-[10px] text-slate-505 font-semibold">({count} ratings)</span>
                                   </div>
 
                                   <p className="text-slate-455 text-[10px] font-bold uppercase flex items-center justify-center sm:justify-start gap-1">
@@ -1031,8 +998,6 @@ export function CustomerDashboardClient({
                                   <div className="flex items-baseline justify-center sm:justify-start gap-1.5 font-mono pt-1">
                                     <span className="text-base font-black text-slate-950">₹{(product.priceDaily || 0).toLocaleString()}</span>
                                     <span className="text-[10px] text-slate-550 font-semibold">/day</span>
-                                    <span className="text-[11px] text-slate-505 line-through">₹{mrp}</span>
-                                    <span className="text-[10px] font-bold text-emerald-700">({discount}% Off)</span>
                                   </div>
                                 </div>
                               </div>
@@ -1101,7 +1066,7 @@ export function CustomerDashboardClient({
                 <div className="space-y-6">
                   <div>
                     <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Wallet & Transaction Ledger</h1>
-                    <p className="text-slate-505 text-xs mt-0.5">Check your active virtual balance, deposit simulated funds, and trace historical logs.</p>
+                    <p className="text-slate-505 text-xs mt-0.5">Check your balance, add funds and review transactions.</p>
                   </div>
                   <SettingsForm
                     initialUser={user}
@@ -1121,7 +1086,7 @@ export function CustomerDashboardClient({
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {coupons.map((coupon: any) => {
+                    {coupons.map((coupon) => {
                       const isPercentage = coupon.discountType === "PERCENTAGE"
                       const valText = isPercentage ? `${coupon.discountValue}%` : `₹${coupon.discountValue}`
                       const desc = isPercentage
@@ -1194,7 +1159,7 @@ export function CustomerDashboardClient({
                 <div className="space-y-6">
                   <div>
                     <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Gift Cards</h1>
-                    <p className="text-slate-505 text-xs mt-0.5">Manage your Gift Card balance and redeem gift vouchers.</p>
+                    <p className="text-slate-505 text-xs mt-0.5">View vouchers available on this account.</p>
                   </div>
                   <GiftCardsManager />
                 </div>
@@ -1205,7 +1170,7 @@ export function CustomerDashboardClient({
                 <div className="space-y-6">
                   <div>
                     <h1 className="text-2xl font-extrabold text-slate-900 tracking-tight">Saved Cards</h1>
-                    <p className="text-slate-550 text-xs mt-0.5">Securely manage your saved credit and debit cards for fast checkout.</p>
+                    <p className="text-slate-550 text-xs mt-0.5">Manage cards through the payment provider during checkout.</p>
                   </div>
                   <SavedCardsManager />
                 </div>

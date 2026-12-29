@@ -1,6 +1,5 @@
 'use client'
 
-import React from 'react'
 import { Button } from "@/components/ui/button"
 import { Printer } from "lucide-react"
 import { generateInvoiceHTML } from "@/lib/invoice-template"
@@ -25,9 +24,9 @@ interface InvoicePrintButtonProps {
         securityDeposit?: number | null
         vendor: {
           companyName: string | null
-          gstin: string | null
-          address: string | null
-          signature: string | null
+          gstin?: string | null
+          address?: string | null
+          signature?: string | null
         } | null
       }
     }>

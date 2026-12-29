@@ -56,8 +56,8 @@ export async function toggleWishlist(productId: string) {
     revalidatePath("/products")
     revalidatePath(`/products/${productId}`)
     return { success: true, isWishlisted, message }
-  } catch (error) {
-    console.error("Toggle wishlist error:", error)
+  } catch {
+    console.error("Toggle wishlist error:")
     return { success: false, message: "Something went wrong." }
   }
 }

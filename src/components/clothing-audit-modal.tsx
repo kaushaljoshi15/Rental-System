@@ -1,18 +1,9 @@
 'use client'
 
-import React, { useState } from "react"
+import { useState } from "react"
 import { 
-  ShieldCheck, 
-  Sparkles, 
-  AlertTriangle, 
-  Scissors, 
-  CheckCircle2, 
-  X, 
-  Upload, 
-  Loader2, 
-  DollarSign, 
-  Send
-} from "lucide-react"
+AlertTriangle, Scissors, CheckCircle2, X, Upload, Loader2, Send
+ } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -89,7 +80,7 @@ export function ClothingAuditModal({
       } else {
         toast.error(res.message || "Failed to process inspection audit.")
       }
-    } catch (error) {
+    } catch {
       toast.error("Error executing warehouse inspection.")
     } finally {
       setLoading(false)
@@ -115,11 +106,11 @@ export function ClothingAuditModal({
           </div>
           <div>
             <Badge className="bg-amber-500/10 text-amber-800 border-amber-300 text-[10px] font-bold uppercase mb-1">
-              Vendor Inspection Portal
+              Admin inspection
             </Badge>
-            <h3 className="font-extrabold text-slate-900 text-lg">Clothing Return Audit & Deposit Refund</h3>
+            <h3 className="font-extrabold text-slate-900 text-lg">Return inspection and deposit refund</h3>
             <p className="text-xs text-slate-500">
-              Order #{orderId.slice(-8).toUpperCase()} • Customer: <strong>{customerName}</strong> ({customerPhone})
+              Order #{orderId.slice(-8).toUpperCase()} • Customer: <strong>{customerName}</strong> {customerPhone}
             </p>
           </div>
         </div>
@@ -232,7 +223,7 @@ export function ClothingAuditModal({
 
         {/* Upload Inspection Photo URL */}
         <div className="space-y-2 text-xs">
-          <Label className="font-bold text-slate-900">Attach Inspection Photo URL (WhatsApp Proof)</Label>
+          <Label className="font-bold text-slate-900">Attach Inspection Photo URL</Label>
           <div className="flex gap-2">
             <Input 
               type="text" 
@@ -282,7 +273,7 @@ export function ClothingAuditModal({
             </strong>
           </div>
           <Badge className="bg-emerald-500 text-slate-950 font-black px-3 py-1">
-            Razorpay + WhatsApp Auto-Trigger
+            Online payments return through Razorpay. Cash and wallet deposits return to the customer wallet.
           </Badge>
         </div>
 
@@ -298,7 +289,7 @@ export function ClothingAuditModal({
           >
             {loading ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" /> Processing Razorpay Refund...
+                <Loader2 className="w-4 h-4 animate-spin" /> Recording refund...
               </>
             ) : (
               <>

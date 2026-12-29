@@ -8,29 +8,14 @@ import { Label } from "@/components/ui/label"
 import { Card } from "@/components/ui/card"
 import { validateCoupon } from "@/actions/coupon"
 import { confirmBooking } from "@/actions/bookings"
-import { addMoneyToWallet } from "@/actions/profile"
+import { getDeliveryDetails } from "@/lib/shipping"
+import { quoteTotals } from "@/lib/pricing"
 import { initiateRazorpayCheckout, getRazorpayKeyId } from "@/actions/payments"
 import { toast } from "sonner"
 import { useCustomer } from "@/context/customer-context"
 import { 
-  Ticket, 
-  CreditCard, 
-  Wallet, 
-  FileText, 
-  ArrowRight, 
-  Lock, 
-  ShieldCheck, 
-  Loader2, 
-  Check, 
-  AlertCircle,
-  QrCode,
-  X,
-  Building,
-  Smartphone,
-  CheckCircle2,
-  Plus,
-  Coins
-} from "lucide-react"
+Ticket, CreditCard, Wallet, FileText, ArrowRight, Lock, ShieldCheck, Loader2, Check, AlertCircle, Building, Coins
+ } from "lucide-react"
 
 interface Address {
   id: string
@@ -75,13 +60,13 @@ export function CheckoutPanel({
   userAddressJson = null
 }: CheckoutPanelProps) {
   const router = useRouter()
-  const { customerData, refresh } = useCustomer()
+  const { refresh } = useCustomer()
   const [rzpKey, setRzpKey] = useState<string | null>(null)
 
   // Warm up redirected target page
   useEffect(() => {
     router.prefetch("/?tab=orders")
-    getRazorpayKeyId().then(key => setRzpKey(key))
+    getRazorpayKeyId().then(key => setRzpKey(key)).catch(() => setRzpKey(null))
   }, [router])
 
 
@@ -97,45 +82,12 @@ export function CheckoutPanel({
   const [validatingCoupon, setValidatingCoupon] = useState(false)
 
   // Payment state
-  const [paymentMethod, setPaymentMethod] = useState("CREDIT_CARD")
+  const [paymentMethod, setPaymentMethod] = useState("CASH_ON_DELIVERY")
   const [checkoutLoading, setCheckoutLoading] = useState(false)
   const [checkoutError, setCheckoutError] = useState<string | null>(null)
 
-  // Simulated gateway modals
-  const [activeModal, setActiveModal] = useState<
-    | null
-    | "CARD_FORM"
-    | "CARD_OTP"
-    | "UPI_FORM"
-    | "NET_BANKING_SELECT"
-    | "NET_BANKING_FORM"
-    | "NET_BANKING_OTP"
-    | "PROCESSING"
-    | "COUPON_UNLOCKED"
-  >(null)
-
+  const [activeModal, setActiveModal] = useState<null | "PROCESSING" | "COUPON_UNLOCKED">(null)
   const [unlockedCoupon, setUnlockedCoupon] = useState<string | null>(null)
-
-  // Card info states
-  const [cardNumber, setCardNumber] = useState("")
-  const [cardExpiry, setCardExpiry] = useState("")
-  const [cardCvv, setCardCvv] = useState("")
-  const [cardHolder, setCardHolder] = useState("")
-  const [cardOtp, setCardOtp] = useState("")
-
-  // UPI states
-  const [upiId, setUpiId] = useState("")
-  const [upiStatus, setUpiStatus] = useState<"idle" | "requested" | "success">("idle")
-  const [upiApp, setUpiApp] = useState<string | null>(null)
-  const [upiShowScanner, setUpiShowScanner] = useState(false)
-
-  // Net banking states
-  const [selectedBank, setSelectedBank] = useState("")
-  const [bankUsername, setBankUsername] = useState("")
-  const [bankPassword, setBankPassword] = useState("")
-  const [bankOtp, setBankOtp] = useState("")
-
-  const [recharging, setRecharging] = useState(false)
 
   // Parse addresses array from the passed JSON prop
   const parseAddresses = (str: string | null | undefined): Address[] => {
@@ -151,80 +103,8 @@ export function CheckoutPanel({
 
   const addresses = parseAddresses(userAddressJson)
   const defaultAddress = addresses.find(a => a.isDefault) || addresses[0]
-  const prefillName = defaultAddress?.name || "Customer"
-  const prefillPhone = defaultAddress?.phone || ""
 
-  const getDeliveryDetails = () => {
-    if (!defaultAddress) {
-      return { charge: 0, isEligible: false, error: "No delivery address configured. Please add/configure an address in profile settings." }
-    }
-
-    const city = (defaultAddress.city || "").toLowerCase()
-    const locality = (defaultAddress.locality || "").toLowerCase()
-    const street = (defaultAddress.areaStreet || "").toLowerCase()
-    const fullAddress = `${street} ${locality} ${city}`.toLowerCase()
-
-    const isAhmedabad = fullAddress.includes("ahmedabad")
-    const isGandhinagar = fullAddress.includes("gandhinagar")
-
-    if (!isAhmedabad && !isGandhinagar) {
-      return { charge: 0, isEligible: false, error: "Delivery is only available in Ahmedabad and Gandhinagar. Please configure a valid address." }
-    }
-
-    // Determine base delivery charge dynamically (lowered to be more affordable)
-    let baseCharge = 50 // default cheap base charge
- 
-    if (isGandhinagar) {
-      if (fullAddress.includes("infocity") || fullAddress.includes("gift city") || fullAddress.includes("giftcity")) {
-        baseCharge = 30
-      } else if (fullAddress.includes("sargasan") || fullAddress.includes("kudasan") || fullAddress.includes("raysan") || fullAddress.includes("koba")) {
-        baseCharge = 50
-      } else {
-        // Sector checks (e.g. "sector 1", "sector 2", etc.)
-        const sectorMatch = fullAddress.match(/sector\s*(\d+)/)
-        if (sectorMatch) {
-          const sectorNum = parseInt(sectorMatch[1], 10)
-          if (sectorNum >= 1 && sectorNum <= 7) {
-            baseCharge = 60
-          } else if (sectorNum >= 11 && sectorNum <= 16) {
-            baseCharge = 40
-          } else if (sectorNum >= 21 && sectorNum <= 30) {
-            baseCharge = 70
-          }
-        }
-      }
-    } else if (isAhmedabad) {
-      if (fullAddress.includes("bopal") || fullAddress.includes("ghuma") || fullAddress.includes("shela")) {
-        baseCharge = 60
-      } else if (fullAddress.includes("satellite") || fullAddress.includes("vastrapur") || fullAddress.includes("bodakdev") || fullAddress.includes("thaltej") || fullAddress.includes("jodhpur")) {
-        baseCharge = 30
-      } else if (fullAddress.includes("maninagar") || fullAddress.includes("ghodasar") || fullAddress.includes("ctm") || fullAddress.includes("naroda")) {
-        baseCharge = 90
-      } else if (fullAddress.includes("nikol") || fullAddress.includes("bapunagar") || fullAddress.includes("krishnanagar")) {
-        baseCharge = 80
-      } else if (fullAddress.includes("c g road") || fullAddress.includes("cg road") || fullAddress.includes("navrangpura") || fullAddress.includes("ashram road") || fullAddress.includes("paldi")) {
-        baseCharge = 40
-      } else if (fullAddress.includes("gota") || fullAddress.includes("sola") || fullAddress.includes("chandkheda") || fullAddress.includes("motera")) {
-        baseCharge = 70
-      } else if (fullAddress.includes("kalupur") || fullAddress.includes("astodia") || fullAddress.includes("lal darwaja") || fullAddress.includes("old city")) {
-        baseCharge = 60
-      }
-    }
-
-    // "first three rental has the delivery charge is 0 so not give the delivery charge but then any rent the product so make the delivery charge"
-    const isFree = (confirmedOrdersCount || 0) < 3
-
-    return {
-      charge: isFree ? 0 : baseCharge,
-      originalCharge: baseCharge,
-      isFreePromotion: isFree,
-      isEligible: true,
-      error: null,
-      addressString: `${defaultAddress.areaStreet}, ${defaultAddress.locality}, ${defaultAddress.city}`
-    }
-  }
-
-  const deliveryDetails = getDeliveryDetails()
+  const deliveryDetails = getDeliveryDetails(defaultAddress, confirmedOrdersCount ?? 0)
   const deliveryCharge = deliveryDetails.charge
   const locationError = deliveryDetails.error
   const location = deliveryDetails.addressString || ""
@@ -239,13 +119,9 @@ export function CheckoutPanel({
     }
   }
 
-  const subtotal = Math.max(0, cartTotal - discountAmount)
-  const tax = Math.round(subtotal * 0.18 * 100) / 100
-  const dynamicSecurityDeposit = securityDeposit > 0 ? securityDeposit : Math.round(subtotal * 0.10)
-  const grandTotal = Math.round((subtotal + tax + dynamicSecurityDeposit + deliveryCharge) * 100) / 100
+  const { tax, deposit: dynamicSecurityDeposit, total: grandTotal } =
+    quoteTotals(cartTotal, discountAmount, securityDeposit || 0, deliveryCharge)
 
-
-  // Wallet check
   const isWalletPayment = paymentMethod === "WALLET"
   const hasInsufficientWallet = isWalletPayment && initialWalletBalance < grandTotal
 
@@ -284,10 +160,10 @@ export function CheckoutPanel({
     setCheckoutError(null)
     setActiveModal("PROCESSING")
     try {
-      const res = await confirmBooking(orderId, paymentMethod, appliedCoupon?.code, undefined, location, deliveryCharge, defaultAddress?.latitude, defaultAddress?.longitude)
+      const res = await confirmBooking(orderId, paymentMethod, appliedCoupon?.code, undefined, location, deliveryCharge, grandTotal)
       if (res.success) {
         await refresh()
-        toast.success("Payment completed successfully!")
+        toast.success("Booking confirmed.")
         if (res.unlockedCoupon) {
           setUnlockedCoupon(res.unlockedCoupon)
           setActiveModal("COUPON_UNLOCKED")
@@ -313,13 +189,14 @@ export function CheckoutPanel({
 
   const loadRazorpayScript = () => {
     return new Promise((resolve) => {
-      if ((window as any).Razorpay) {
+      if (window.Razorpay) {
         resolve(true)
         return
       }
       const script = document.createElement("script")
       script.src = "https://checkout.razorpay.com/v1/checkout.js"
-      script.onload = () => resolve(true)
+      const timeout = window.setTimeout(() => resolve(false), 15000)
+      script.onload = () => { window.clearTimeout(timeout); resolve(!!window.Razorpay) }
       script.onerror = () => resolve(false)
       document.body.appendChild(script)
     })
@@ -338,7 +215,7 @@ export function CheckoutPanel({
     }
     
     // 1. Call secure server action to create a Razorpay order
-    const gatewayOrder = await initiateRazorpayCheckout(orderId, appliedCoupon?.code, deliveryCharge)
+    const gatewayOrder = await initiateRazorpayCheckout(orderId, appliedCoupon?.code, deliveryCharge, grandTotal, location)
     if (!gatewayOrder.success || !gatewayOrder.id) {
       toast.error(gatewayOrder.message || "Failed to initiate payment order.")
       setCheckoutLoading(false)
@@ -362,7 +239,7 @@ export function CheckoutPanel({
       name: "RentKart",
       description: `Payment for booking order #${orderId.slice(-8).toUpperCase()}`,
       order_id: gatewayOrder.id,
-      handler: async function (response: any) {
+      handler: async function (response: RazorpayResponse) {
         // Callback executed upon successful payment in the popup
         setCheckoutLoading(true)
         setActiveModal("PROCESSING")
@@ -371,7 +248,7 @@ export function CheckoutPanel({
             razorpayOrderId: response.razorpay_order_id,
             razorpayPaymentId: response.razorpay_payment_id,
             razorpaySignature: response.razorpay_signature
-          }, location, deliveryCharge, defaultAddress?.latitude, defaultAddress?.longitude)
+          }, location, deliveryCharge, grandTotal)
           
           if (res.success) {
             await refresh()
@@ -389,10 +266,10 @@ export function CheckoutPanel({
             setCheckoutError(res.message || "Checkout validation failed.")
             toast.error(res.message || "Checkout validation failed.")
           }
-        } catch (err) {
+        } catch {
           setActiveModal(null)
-          setCheckoutError("Failed to authorize transaction.")
-          toast.error("Failed to authorize transaction.")
+          setCheckoutError("Check your orders before retrying. If you were charged, contact support.")
+          toast.error("Check your orders before retrying. If you were charged, contact support.")
         } finally {
           setCheckoutLoading(false)
         }
@@ -411,9 +288,9 @@ export function CheckoutPanel({
     }
 
     try {
-      const rzp = new (window as any).Razorpay(options)
+      const rzp = new window.Razorpay!(options)
       rzp.open()
-    } catch (err) {
+    } catch {
       toast.error("Razorpay SDK failed to load. Please verify your config.")
       setCheckoutLoading(false)
     }
@@ -441,88 +318,21 @@ export function CheckoutPanel({
       
       if (hasRazorpayKeys) {
         // Run actual real-time payment gateway popup
-        await handleRealCheckout()
-      } else {
-        // Fallback to our simulated payment gateway flows
-        if (paymentMethod === "CREDIT_CARD" || paymentMethod === "DEBIT_CARD") {
-          setCardNumber("")
-          setCardExpiry("")
-          setCardCvv("")
-          setCardHolder("")
-          setCardOtp("")
-          setActiveModal("CARD_FORM")
-        } else if (paymentMethod === "UPI") {
-          setUpiId("")
-          setUpiStatus("idle")
-          setActiveModal("UPI_FORM")
-        } else if (paymentMethod === "NET_BANKING") {
-          setSelectedBank("")
-          setBankUsername("")
-          setBankPassword("")
-          setBankOtp("")
-          setActiveModal("NET_BANKING_SELECT")
+        try {
+          await handleRealCheckout()
+        } catch {
+          setCheckoutLoading(false)
+          setCheckoutError("Payment could not start. Please check your connection.")
         }
-      }
-    }
-  }
-
-  const handleRechargeWallet = async () => {
-    setRecharging(true)
-    const neededAmount = Math.ceil(grandTotal - initialWalletBalance)
-    try {
-      const res = await addMoneyToWallet(neededAmount, "Simulated Checkout Quick Recharge")
-      if (res.success) {
-        await refresh()
-        toast.success(`Successfully recharged ₹${neededAmount.toLocaleString()} to your wallet!`)
-        router.refresh()
       } else {
-        toast.error(res.message || "Failed to recharge wallet.")
+        setCheckoutError("Online payments are unavailable. Choose wallet or cash on delivery.")
       }
-    } catch {
-      toast.error("An unexpected error occurred during wallet recharge.")
-    } finally {
-      setRecharging(false)
-    }
-  }
-
-  // Format Card Number (adds spaces every 4 digits)
-  const formatCardNum = (value: string) => {
-    const v = value.replace(/\s+/g, "").replace(/[^0-9]/gi, "")
-    const matches = v.match(/\d{4,16}/g)
-    const match = (matches && matches[0]) || ""
-    const parts = []
-
-    for (let i = 0, len = match.length; i < len; i += 4) {
-      parts.push(match.substring(i, i + 4))
-    }
-
-    if (parts.length > 0) {
-      return parts.join(" ")
-    } else {
-      return v
     }
   }
 
   return (
     <div className="space-y-6">
-      {/* Razorpay Integration Connection Banner */}
-      {!process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ? (
-        <div className="p-3 bg-[#FAF5EF] border border-[#E5E4E2] rounded-xl text-[11px] text-[#6F4E37] leading-normal font-sans font-medium flex gap-2.5 items-start shadow-sm">
-          <AlertCircle className="w-4 h-4 text-[#C5A880] shrink-0 mt-0.5" />
-          <div>
-            <span className="font-bold">Simulated Sandbox Mode</span>: To enable real-time Card, UPI, and Net Banking checkouts via **Razorpay**, add your <code className="bg-[#FAF5EF] px-1 py-0.5 rounded font-mono font-bold text-[#6F4E37]">NEXT_PUBLIC_RAZORPAY_KEY_ID</code> to your <code className="bg-[#FAF5EF] px-1 py-0.5 rounded font-mono font-bold text-[#6F4E37]">.env</code> file and restart your terminal dev server (<code className="bg-[#FAF5EF] px-1 py-0.5 rounded font-mono text-[#6F4E37]">npm run dev</code>).
-          </div>
-        </div>
-      ) : (
-        <div className="p-3 bg-emerald-50/60 border border-emerald-200/40 rounded-xl text-[11px] text-emerald-800 leading-normal font-sans font-medium flex gap-2.5 items-start shadow-sm">
-          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-          <div>
-            <span className="font-bold">Razorpay Live Gateway Connected</span>: Card, UPI, and Net Banking payments are live. Clicking confirm will launch the payment overlay in real-time.
-          </div>
-        </div>
-      )}
-
-      {/* Checkout details card */}
+      {!rzpKey && <p className="rounded-lg bg-secondary p-3 text-sm">Online payments are unavailable. Choose wallet or cash on delivery.</p>}
       <Card className="p-6 bg-white border border-slate-100 shadow-[0_8px_30px_rgb(0,0,0,0.02)] rounded-2xl relative overflow-hidden">
         <h3 className="font-extrabold text-slate-900 text-xs uppercase tracking-wider mb-5 flex items-center gap-2 border-b border-slate-100 pb-3">
           <FileText className="w-4 h-4 text-slate-450" /> Pricing Structure
@@ -676,13 +486,12 @@ export function CheckoutPanel({
               { value: "NET_BANKING", label: "Net Banking", desc: "Support for 50+ Indian banks" },
               { value: "WALLET", label: "Digital Wallet Balance", desc: "Pay using RentKart wallet", isWallet: true },
               { value: "CASH_ON_DELIVERY", label: "Cash on Delivery (COD)", desc: "Pay on order setup completion" },
-            ].map((opt) => {
+            ].filter(opt => rzpKey || opt.isWallet || opt.value === "CASH_ON_DELIVERY").map((opt) => {
               const isSelected = paymentMethod === opt.value;
               const isWallet = !!opt.isWallet;
-              const isDisabled = isWallet && hasInsufficientWallet;
 
               return (
-                <div
+                <button type="button" aria-pressed={isSelected}
                   key={opt.value}
                   onClick={() => setPaymentMethod(opt.value)}
                   className={`group flex items-center justify-between p-3.5 border rounded-2xl cursor-pointer transition-all duration-200 select-none text-left ${
@@ -710,7 +519,7 @@ export function CheckoutPanel({
                       ₹{initialWalletBalance.toLocaleString()}
                     </span>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>
@@ -740,19 +549,10 @@ export function CheckoutPanel({
                   </p>
                   <Button
                     type="button"
-                    onClick={handleRechargeWallet}
-                    disabled={recharging}
-                    className="w-full btn-beast text-xs h-10 px-6 rounded-full transition-all cursor-pointer shadow-sm"
+                    onClick={() => router.push("/?tab=wallet")}
+                    className="mt-2 w-full"
                   >
-                    {recharging ? (
-                      <>
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" /> Recharging Wallet...
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-3.5 h-3.5" /> Recharge & Add ₹{Math.ceil(grandTotal - initialWalletBalance).toLocaleString()}
-                      </>
-                    )}
+                    Manage wallet
                   </Button>
                 </div>
               </div>
@@ -778,7 +578,7 @@ export function CheckoutPanel({
               </span>
             ) : (
               <span className="flex items-center gap-1.5 justify-center font-black">
-                Confirm & Pay Booking <ArrowRight className="w-4 h-4" />
+                Confirm booking <ArrowRight className="w-4 h-4" />
               </span>
             )}
           </Button>
@@ -793,13 +593,13 @@ export function CheckoutPanel({
         <div className="flex gap-2.5 items-start">
           <Lock className="w-4 h-4 text-slate-450 mt-0.5 shrink-0" />
           <p className="text-[11px] text-slate-500 font-medium leading-relaxed font-semibold">
-            <span className="font-bold text-slate-800">100% Secure Checkout</span>. Secure digital payments processed via 256-bit SSL encryption.
+            <span className="font-bold text-slate-800">Payment options</span>. Razorpay handles online payments.
           </p>
         </div>
         <div className="flex gap-2.5 items-start">
           <ShieldCheck className="w-4 h-4 text-slate-455 mt-0.5 shrink-0" />
           <p className="text-[11px] text-slate-500 font-medium leading-relaxed font-semibold">
-            <span className="font-bold text-slate-800">Refund Guarantee</span>. Cancellations automatically credit back your virtual wallet.
+            <span className="font-bold text-slate-800">Cancellations</span>. Refunds follow the cancellation policy and original payment method.
           </p>
         </div>
       </div>
@@ -808,486 +608,6 @@ export function CheckoutPanel({
       {activeModal && (
         <div className="fixed inset-0 bg-slate-950/60 backdrop-blur-md z-50 flex items-center justify-center p-4 animate-in fade-in duration-200 font-sans">
           
-          {/* Card Details Form Modal */}
-          {activeModal === "CARD_FORM" && (
-            <Card className="w-full max-w-md bg-white rounded-3xl p-6 border border-slate-100 shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-200">
-              <button 
-                onClick={() => setActiveModal(null)}
-                className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-              
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                  <CreditCard className="w-5 h-5 text-[#6F4E37]" />
-                  <h4 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">Secure Card Gateway</h4>
-                </div>
-                
-                <p className="text-[11px] text-slate-500 leading-relaxed font-semibold font-sans text-left">
-                  Please enter your card details below to authorize payment of <span className="font-bold text-slate-800">₹{grandTotal.toLocaleString()}</span>.
-                </p>
-
-                <div className="space-y-3 pt-2 font-sans">
-                  <div>
-                    <Label className="text-[10px] font-black uppercase text-slate-450 mb-1 block">Cardholder Name</Label>
-                    <Input
-                      type="text"
-                      placeholder="e.g. Kaushal Joshi"
-                      value={cardHolder}
-                      onChange={(e) => setCardHolder(e.target.value)}
-                      className="text-xs h-10 rounded-xl"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-[10px] font-black uppercase text-slate-455 mb-1 block">Card Number</Label>
-                    <div className="relative">
-                      <Input
-                        type="text"
-                        maxLength={19}
-                        placeholder="4111 2222 3333 4444"
-                        value={cardNumber}
-                        onChange={(e) => setCardNumber(formatCardNum(e.target.value))}
-                        className="text-xs h-10 rounded-xl pr-10 font-mono tracking-wider"
-                      />
-                      <CreditCard className="w-4 h-4 text-slate-350 absolute right-3 top-3" />
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <Label className="text-[10px] font-black uppercase text-slate-450 mb-1 block">Expiry Date</Label>
-                      <Input
-                        type="text"
-                        maxLength={5}
-                        placeholder="MM/YY"
-                        value={cardExpiry}
-                        onChange={(e) => {
-                          const v = e.target.value.replace(/[^0-9]/g, "")
-                          if (v.length >= 2) {
-                            setCardExpiry(`${v.substring(0, 2)}/${v.substring(2, 4)}`)
-                          } else {
-                            setCardExpiry(v)
-                          }
-                        }}
-                        className="text-xs h-10 rounded-xl font-mono text-center"
-                      />
-                    </div>
-                    <div>
-                      <Label className="text-[10px] font-black uppercase text-slate-450 mb-1 block">CVV</Label>
-                      <Input
-                        type="password"
-                        maxLength={3}
-                        placeholder="•••"
-                        value={cardCvv}
-                        onChange={(e) => setCardCvv(e.target.value.replace(/[^0-9]/g, ""))}
-                        className="text-xs h-10 rounded-xl font-mono text-center"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="pt-4">
-                  <Button
-                    onClick={() => {
-                      if (!cardHolder.trim() || cardNumber.replace(/\s/g, "").length < 16 || cardExpiry.length < 5 || cardCvv.length < 3) {
-                        toast.error("Please fill in correct card details (16-digit card, expiry, and CVV).")
-                        return
-                      }
-                      setActiveModal("PROCESSING")
-                      setTimeout(() => {
-                        setCardOtp("")
-                        setActiveModal("CARD_OTP")
-                      }, 1500)
-                    }}
-                    className="w-full bg-slate-900 hover:bg-[#C5A880] hover:text-[#0F1A36] text-white font-extrabold text-xs h-11.5 rounded-xl cursor-pointer"
-                  >
-                    Proceed to OTP Verification
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          )}
-
-          {/* OTP Verification Modal */}
-          {activeModal === "CARD_OTP" && (
-            <Card className="w-full max-w-sm bg-white rounded-3xl p-6 border border-slate-100 shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-200">
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                  <Smartphone className="w-5 h-5 text-[#C5A880]" />
-                  <h4 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider font-sans">3D Secure OTP Portal</h4>
-                </div>
-                
-                <p className="text-[11px] text-slate-500 leading-relaxed font-semibold font-sans text-left">
-                  Enter the 6-digit secure verification code (OTP) sent to your registered mobile number to authorize the transaction of <span className="font-bold text-slate-800">₹{grandTotal.toLocaleString()}</span>.
-                </p>
-
-                <div className="space-y-2 pt-2 font-sans">
-                  <Label className="text-[10px] font-black uppercase text-slate-450 mb-1 block">One-Time Password (OTP)</Label>
-                  <Input
-                    type="text"
-                    maxLength={6}
-                    placeholder="123456"
-                    value={cardOtp}
-                    onChange={(e) => setCardOtp(e.target.value.replace(/[^0-9]/g, ""))}
-                    className="text-center text-sm font-bold tracking-widest h-11 rounded-xl font-mono"
-                  />
-                </div>
-
-                <div className="pt-2">
-                  <Button
-                    onClick={() => {
-                      if (cardOtp.length < 6) {
-                        toast.error("Please enter the 6-digit OTP code.")
-                        return
-                      }
-                      executeCheckoutBackend()
-                    }}
-                    className="w-full bg-slate-900 hover:bg-emerald-600 hover:text-white text-white font-extrabold text-xs h-11.5 rounded-xl cursor-pointer"
-                  >
-                    Authorize and Confirm
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          )}
-
-          {/* UPI Gateway Modal */}
-          {activeModal === "UPI_FORM" && (
-            <Card className="w-full max-w-md bg-white rounded-3xl p-6 border border-slate-100 shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-200">
-              <button 
-                onClick={() => {
-                  setActiveModal(null)
-                  setUpiStatus("idle")
-                  setUpiApp(null)
-                  setUpiShowScanner(false)
-                }}
-                className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              <div className="space-y-5">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3 text-left">
-                  <div>
-                    <span className="text-[9px] uppercase font-black tracking-wider text-slate-400">Razorpay Secure Checkout</span>
-                    <h4 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider font-sans">UPI / Instant Pay</h4>
-                  </div>
-                  <div className="text-right font-sans">
-                    <span className="text-[9px] text-slate-400 font-black uppercase block tracking-wider">Amount Due</span>
-                    <span className="font-mono text-sm font-black text-slate-850">₹{grandTotal.toLocaleString()}</span>
-                  </div>
-                </div>
-
-                {upiStatus === "idle" ? (
-                  <div className="space-y-4 text-left font-sans">
-                    {!upiShowScanner ? (
-                      <>
-                        <Label className="text-[10px] font-black uppercase text-slate-450 tracking-wider">Select UPI Application</Label>
-                        <div className="grid grid-cols-2 gap-3">
-                          {[
-                            { id: "gpay", label: "Google Pay", color: "border-blue-500/10 hover:border-blue-500/40 hover:bg-blue-50/5 text-blue-600" },
-                            { id: "phonepe", label: "PhonePe", color: "border-purple-500/10 hover:border-purple-500/40 hover:bg-purple-50/5 text-purple-600" },
-                            { id: "paytm", label: "Paytm", color: "border-sky-500/10 hover:border-sky-500/40 hover:bg-sky-50/5 text-sky-600" },
-                            { id: "amazon", label: "Amazon Pay", color: "border-amber-500/10 hover:border-amber-500/40 hover:bg-amber-50/5 text-[#C5A880]" },
-                          ].map((app) => (
-                            <button
-                              type="button"
-                              key={app.id}
-                              onClick={() => {
-                                setUpiApp(app.label)
-                                setUpiId(`${customerData?.name?.toLowerCase().replace(/\s/g, "") || "user"}@ok${app.id}`)
-                                setUpiStatus("requested")
-                              }}
-                              className={`flex items-center justify-center gap-2 p-3.5 border rounded-2xl font-black text-xs transition-all hover:-translate-y-0.5 cursor-pointer bg-white ${app.color}`}
-                            >
-                              <span>{app.label}</span>
-                            </button>
-                          ))}
-                        </div>
-
-                        <div className="relative flex py-1 items-center">
-                          <div className="flex-grow border-t border-slate-100"></div>
-                          <span className="flex-shrink mx-3 text-[9px] text-slate-400 uppercase tracking-widest font-black">Or Scan Merchant QR</span>
-                          <div className="flex-grow border-t border-slate-100"></div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setUpiShowScanner(true)}
-                          className="w-full flex items-center justify-center gap-2.5 p-3.5 border border-slate-200 hover:border-[#C5A880] hover:bg-amber-50/[0.02] rounded-2xl font-bold text-xs text-slate-800 transition-all cursor-pointer bg-white"
-                        >
-                          <QrCode className="w-4 h-4 text-[#6F4E37]" />
-                          <span>Display Merchant QR Code</span>
-                        </button>
-
-                        <div className="relative flex py-1 items-center">
-                          <div className="flex-grow border-t border-slate-100"></div>
-                          <span className="flex-shrink mx-3 text-[9px] text-slate-400 uppercase tracking-widest font-black">Or Pay via UPI ID</span>
-                          <div className="flex-grow border-t border-slate-100"></div>
-                        </div>
-
-                        <div className="flex gap-2">
-                          <Input
-                            type="text"
-                            placeholder="e.g. user@okaxis"
-                            value={upiId}
-                            onChange={(e) => setUpiId(e.target.value)}
-                            className="text-xs h-10 rounded-xl"
-                          />
-                          <Button
-                            type="button"
-                            onClick={() => {
-                              if (!upiId.includes("@")) {
-                                toast.error("Please enter a valid UPI ID (e.g. user@okaxis).")
-                                return
-                              }
-                              setUpiApp("UPI app")
-                              setUpiStatus("requested")
-                            }}
-                            className="bg-slate-900 text-white font-extrabold text-xs rounded-xl px-4 cursor-pointer border-0"
-                          >
-                            Verify
-                          </Button>
-                        </div>
-                      </>
-                    ) : (
-                      <div className="space-y-4 flex flex-col items-center w-full">
-                        {/* Pulsing Scan QR Panel */}
-                        <div className="bg-slate-50 border border-slate-150 rounded-2xl p-4 flex flex-col items-center justify-center relative overflow-hidden max-w-[200px] shadow-sm">
-                          <div className="absolute top-0 left-0 right-0 h-0.5 bg-gradient-to-r from-transparent via-[#C5A880] to-transparent animate-[bounce_2s_infinite]" />
-                          <QrCode className="w-36 h-36 text-slate-900 animate-pulse" strokeWidth={1.2} />
-                          <span className="text-[9px] font-black uppercase text-slate-450 mt-2 tracking-widest">RentKart Merchant QR</span>
-                        </div>
-
-                        <div className="space-y-1 font-sans text-center">
-                          <p className="text-xs font-black text-slate-800">Scan QR to pay ₹{grandTotal.toLocaleString()}</p>
-                          <p className="text-[10px] text-slate-450 leading-relaxed font-semibold">Open GPay, Paytm, or PhonePe to scan and authorize.</p>
-                        </div>
-
-                        <div className="w-full flex gap-3 pt-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setUpiShowScanner(false)}
-                            className="flex-1 text-xs font-bold h-10.5 rounded-xl cursor-pointer"
-                          >
-                            Back
-                          </Button>
-                          <Button
-                            type="button"
-                            onClick={executeCheckoutBackend}
-                            className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs h-10.5 rounded-xl cursor-pointer border-0 shadow-sm"
-                          >
-                            Confirm Success
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="space-y-5 text-center font-sans py-3">
-                    <div className="w-14 h-14 rounded-full bg-amber-50 text-[#6F4E37] border border-amber-100 flex items-center justify-center mx-auto animate-pulse">
-                      <Smartphone className="w-7 h-7" />
-                    </div>
-
-                    <div className="space-y-1">
-                      <h5 className="font-extrabold text-slate-900 text-sm">Payment Request Sent</h5>
-                      <p className="text-[11px] text-slate-500 font-semibold leading-relaxed">
-                        We have dispatched a secure payment request for <span className="font-bold text-slate-800">₹{grandTotal.toLocaleString()}</span> to your {upiApp || "UPI app"} link:
-                      </p>
-                      <span className="inline-block bg-slate-100 border border-slate-200/50 text-slate-800 font-mono font-bold text-xs px-3 py-1 rounded-lg mt-1">
-                        {upiId}
-                      </span>
-                    </div>
-
-                    <div className="bg-slate-50 border border-slate-105 rounded-2xl p-4 text-[10.5px] text-slate-500 leading-relaxed text-left font-semibold space-y-1.5 shadow-sm">
-                      <p className="font-bold text-slate-800">Next steps to pay:</p>
-                      <ol className="list-decimal pl-4.5 space-y-1">
-                        <li>Open the {upiApp || "UPI App"} on your phone.</li>
-                        <li>Check your pending notifications or request alerts.</li>
-                        <li>Confirm the booking request amount and enter your UPI PIN.</li>
-                      </ol>
-                    </div>
-
-                    <div className="pt-2 flex gap-3">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => {
-                          setUpiStatus("idle")
-                          setUpiApp(null)
-                        }}
-                        className="flex-1 text-xs font-bold h-11 rounded-xl cursor-pointer"
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="button"
-                        onClick={executeCheckoutBackend}
-                        className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs h-11 rounded-xl cursor-pointer border-0 shadow-sm shadow-emerald-500/10"
-                      >
-                        Authorize Debit
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </Card>
-          )}
-
-          {/* Net Banking Portal Selector Modal */}
-          {activeModal === "NET_BANKING_SELECT" && (
-            <Card className="w-full max-w-md bg-white rounded-3xl p-6 border border-slate-100 shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-200">
-              <button 
-                onClick={() => setActiveModal(null)}
-                className="absolute top-4 right-4 text-slate-400 hover:text-slate-600 transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              <div className="space-y-4">
-                <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                  <Building className="w-5 h-5 text-[#6F4E37]" />
-                  <h4 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider font-sans">Secure Net Banking Portal</h4>
-                </div>
-
-                <p className="text-[11px] text-slate-500 font-semibold leading-relaxed font-sans">
-                  Select your bank to redirect to the secure mock Net Banking gateway.
-                </p>
-
-                <div className="grid grid-cols-2 gap-2.5 pt-2 font-sans">
-                  {[
-                    "SBI - State Bank of India",
-                    "HDFC Bank",
-                    "ICICI Bank",
-                    "Axis Bank",
-                    "Kotak Mahindra",
-                    "Punjab National Bank"
-                  ].map((bank) => (
-                    <div
-                      key={bank}
-                      onClick={() => {
-                        setSelectedBank(bank)
-                        setActiveModal("NET_BANKING_FORM")
-                      }}
-                      className="border border-slate-200/60 rounded-xl p-3.5 hover:border-slate-800 hover:bg-slate-50/40 cursor-pointer font-bold text-[11px] text-slate-700 transition-all flex items-center justify-between"
-                    >
-                      <span>{bank.split(" - ")[0]}</span>
-                      <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Card>
-          )}
-
-          {/* Net Banking Credentials Form Modal */}
-          {activeModal === "NET_BANKING_FORM" && (
-            <Card className="w-full max-w-sm bg-white rounded-3xl p-6 border border-slate-100 shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-200">
-              <div className="space-y-4 font-sans">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <div className="flex items-center gap-2">
-                    <Building className="w-5 h-5 text-blue-600" />
-                    <h4 className="font-extrabold text-slate-800 text-xs uppercase tracking-wider">{selectedBank.split(" - ")[0]} Portal</h4>
-                  </div>
-                  <span className="text-[9px] bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded font-black uppercase tracking-wider">Secure</span>
-                </div>
-
-                <div className="space-y-3 pt-2">
-                  <div>
-                    <Label className="text-[10px] font-black uppercase text-slate-450 mb-1 block">Customer User ID</Label>
-                    <Input
-                      type="text"
-                      placeholder="e.g. sbi_customer_123"
-                      value={bankUsername}
-                      onChange={(e) => setBankUsername(e.target.value)}
-                      className="text-xs h-10 rounded-xl"
-                    />
-                  </div>
-                  <div>
-                    <Label className="text-[10px] font-black uppercase text-slate-450 mb-1 block">Login Password</Label>
-                    <Input
-                      type="password"
-                      placeholder="••••••••"
-                      value={bankPassword}
-                      onChange={(e) => setBankPassword(e.target.value)}
-                      className="text-xs h-10 rounded-xl"
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-4 flex gap-3">
-                  <Button
-                    variant="outline"
-                    onClick={() => setActiveModal("NET_BANKING_SELECT")}
-                    className="flex-1 text-xs font-bold h-11.5 rounded-xl cursor-pointer"
-                  >
-                    Back
-                  </Button>
-                  <Button
-                    onClick={() => {
-                      if (!bankUsername.trim() || !bankPassword.trim()) {
-                        toast.error("Please fill in bank credentials.")
-                        return
-                      }
-                      setActiveModal("PROCESSING")
-                      setTimeout(() => {
-                        setBankOtp("")
-                        setActiveModal("NET_BANKING_OTP")
-                      }, 1500)
-                    }}
-                    className="flex-1 bg-slate-900 text-white font-extrabold text-xs h-11.5 rounded-xl cursor-pointer"
-                  >
-                    Login and Pay
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          )}
-
-          {/* Net Banking OTP Verification Modal */}
-          {activeModal === "NET_BANKING_OTP" && (
-            <Card className="w-full max-w-sm bg-white rounded-3xl p-6 border border-slate-100 shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-200">
-              <div className="space-y-4 font-sans">
-                <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                  <Smartphone className="w-5 h-5 text-blue-600" />
-                  <h4 className="font-extrabold text-slate-800 text-sm uppercase tracking-wider">{selectedBank.split(" - ")[0]} Security OTP</h4>
-                </div>
-
-                <p className="text-[11px] text-slate-500 font-semibold leading-relaxed">
-                  Enter the secure mobile verification code generated by {selectedBank.split(" - ")[0]} to approve transfer of <span className="font-bold text-slate-800">₹{grandTotal.toLocaleString()}</span>.
-                </p>
-
-                <div className="space-y-2 pt-2">
-                  <Label className="text-[10px] font-black uppercase text-slate-450 mb-1 block">Enter OTP Code</Label>
-                  <Input
-                    type="text"
-                    maxLength={6}
-                    placeholder="123456"
-                    value={bankOtp}
-                    onChange={(e) => setBankOtp(e.target.value.replace(/[^0-9]/g, ""))}
-                    className="text-center text-sm font-bold tracking-widest h-11 rounded-xl font-mono"
-                  />
-                </div>
-
-                <div className="pt-2">
-                  <Button
-                    onClick={() => {
-                      if (bankOtp.length < 6) {
-                        toast.error("Please enter the 6-digit OTP code.")
-                        return
-                      }
-                      executeCheckoutBackend()
-                    }}
-                    className="w-full bg-slate-900 hover:bg-emerald-600 hover:text-white text-white font-extrabold text-xs h-11.5 rounded-xl cursor-pointer"
-                  >
-                    Verify and Authorize Debit
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          )}
-
           {/* Processing Modal Screen */}
           {activeModal === "PROCESSING" && (
             <Card className="w-full max-w-xs bg-white rounded-3xl p-6 border border-slate-100 shadow-2xl text-center flex flex-col items-center justify-center py-10 animate-in zoom-in-95 duration-200 select-none font-sans">
@@ -1361,7 +681,7 @@ export function CheckoutPanel({
                       backgroundColor: color,
                       "--tw-x": `${x}px`,
                       "--tw-y": `${y}px`,
-                    } as any}
+                    } as React.CSSProperties}
                   />
                 );
               })}
@@ -1381,7 +701,7 @@ export function CheckoutPanel({
                     Booking Confirmed!
                   </h3>
                   <p className="text-[11px] text-slate-400 leading-normal font-semibold max-w-[240px] mt-1.5 font-sans">
-                    We appreciate your business! You've unlocked a discount coupon for your next rent order:
+                    We appreciate your business! You&apos;ve unlocked a discount coupon for your next rent order:
                   </p>
 
                   {/* Ticket Element */}
