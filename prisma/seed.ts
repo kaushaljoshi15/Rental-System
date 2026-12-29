@@ -15,8 +15,8 @@ function getCategoryImage(slug: string): string {
     "action-cameras": "https://images.unsplash.com/photo-1565849906660-ab4d528b1227?auto=format&fit=crop&q=80&w=400",
     "lighting-kits": "https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&q=80&w=400",
     "video-cameras": "https://images.unsplash.com/photo-1495707902641-75cac588d2e9?auto=format&fit=crop&q=80&w=400",
-    "gimbals": "https://images.unsplash.com/photo-1584438784894-089d6a128f3e?auto=format&fit=crop&q=80&w=400",
-    "camera-accessories": "https://images.unsplash.com/photo-1629131726692-1accd0c53db0?auto=format&fit=crop&q=80&w=400",
+    "gimbals": "https://images.unsplash.com/photo-1495707902641-75cac588d2e9?auto=format&fit=crop&q=80&w=400",
+    "camera-accessories": "https://images.unsplash.com/photo-1617005082133-548c4dd27f35?auto=format&fit=crop&q=80&w=400",
     
     // Audio
     "microphones": "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&q=80&w=400",
@@ -26,7 +26,7 @@ function getCategoryImage(slug: string): string {
     "headphones": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=400",
     "audio-interfaces": "https://images.unsplash.com/photo-1601050690597-df056fb4ce78?auto=format&fit=crop&q=80&w=400",
     "karaoke-machines": "https://images.unsplash.com/photo-1516450360452-9312f5e86fc7?auto=format&fit=crop&q=80&w=400",
-    "wireless-audio": "https://images.unsplash.com/photo-1590602846830-4c593d9b830a?auto=format&fit=crop&q=80&w=400",
+    "wireless-audio": "https://images.unsplash.com/photo-1545454675-3531b543be5d?auto=format&fit=crop&q=80&w=400",
     
     // IT & Gaming
     "laptops": "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&q=80&w=400",
@@ -41,7 +41,7 @@ function getCategoryImage(slug: string): string {
     "office-chairs": "https://images.unsplash.com/photo-1505797149-43b0069ec26b?auto=format&fit=crop&q=80&w=400",
     "standing-desks": "https://images.unsplash.com/photo-1595515106969-1ce29566ff1c?auto=format&fit=crop&q=80&w=400",
     "event-chairs": "https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&q=80&w=400",
-    "tables": "https://images.unsplash.com/photo-1530018607912-eff2df114f11?auto=format&fit=crop&q=80&w=400",
+    "tables": "https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&q=80&w=400",
     "sofas": "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?auto=format&fit=crop&q=80&w=400",
     "bean-bags": "https://images.unsplash.com/photo-1592078615290-033ee584e267?auto=format&fit=crop&q=80&w=400",
     "bookshelves": "https://images.unsplash.com/photo-1544640808-32ca72ac7f37?auto=format&fit=crop&q=80&w=400",
@@ -272,7 +272,6 @@ async function main() {
       images: [
         "https://images.unsplash.com/photo-1617005082133-548c4dd27f35?auto=format&fit=crop&q=80&w=600",
         "https://images.unsplash.com/photo-1617005082124-74c74f50cca6?auto=format&fit=crop&q=80&w=600",
-        "https://images.unsplash.com/photo-1514911834724-f17906eb4b98?auto=format&fit=crop&q=80&w=600",
         "https://images.unsplash.com/photo-1581591524425-c7e0978865fc?auto=format&fit=crop&q=80&w=600"
       ],
       basePrice: 799
@@ -374,7 +373,7 @@ async function main() {
       ],
       features: ["Focus Motor System", "Quick Release Baseplate", "Extended Grip Tripod", "Multi-Camera Control Cable", "Hard Case"],
       images: [
-        "https://images.unsplash.com/photo-1584438784894-089d6a128f3e?auto=format&fit=crop&q=80&w=600",
+        "https://images.unsplash.com/photo-1495707902641-75cac588d2e9?auto=format&fit=crop&q=80&w=600",
         "https://images.unsplash.com/photo-1542751371-adc38448a05e?auto=format&fit=crop&q=80&w=600"
       ],
       basePrice: 699
@@ -390,7 +389,7 @@ async function main() {
       ],
       features: ["Modular Dividers", "Rain Protection Cover", "USB-C Adapter Cord", "Hard Storage Wallet", "Lens Cloth"],
       images: [
-        "https://images.unsplash.com/photo-1629131726692-1accd0c53db0?auto=format&fit=crop&q=80&w=600",
+        "https://images.unsplash.com/photo-1617005082133-548c4dd27f35?auto=format&fit=crop&q=80&w=600",
         "https://images.unsplash.com/photo-1531403009284-440f080d1e12?auto=format&fit=crop&q=80&w=600"
       ],
       basePrice: 249
@@ -407,8 +406,8 @@ async function main() {
       features: ["Shockmount Rig", "Pop Filter Shield", "Foam Windscreen", "XLR Cable 5m", "Pouch Bag"],
       images: [
         "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&q=80&w=600",
-        "https://images.unsplash.com/photo-1590602846830-4c593d9b830a?auto=format&fit=crop&q=80&w=600",
-        "https://images.unsplash.com/photo-1484755560695-a4c7300c5c29?auto=format&fit=crop&q=80&w=600"
+        "https://images.unsplash.com/photo-1545454675-3531b543be5d?auto=format&fit=crop&q=80&w=600",
+        "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=600"
       ],
       basePrice: 499
     },
@@ -522,7 +521,7 @@ async function main() {
       features: ["Lavalier Lapel Microphone", "Transmitter & Receiver Unit", "Camera Shoe Mount Adaptor", "3.5mm TRS Output Cable", "Hard Carrying Case Box"],
       images: [
         "https://images.unsplash.com/photo-1590602847861-f357a9332bbc?auto=format&fit=crop&q=80&w=600",
-        "https://images.unsplash.com/photo-1590602846830-4c593d9b830a?auto=format&fit=crop&q=80&w=600"
+        "https://images.unsplash.com/photo-1545454675-3531b543be5d?auto=format&fit=crop&q=80&w=600"
       ],
       basePrice: 699
     },
@@ -655,8 +654,7 @@ async function main() {
       features: ["Adjustable Armrests", "Tilt Lock Mechanism", "Lumbar Height Adjustment", "Soft Caster Wheels", "Padded Headrest"],
       images: [
         "https://images.unsplash.com/photo-1505797149-43b0069ec26b?auto=format&fit=crop&q=80&w=600",
-        "https://images.unsplash.com/photo-1580481072645-022f9a6dbf27?auto=format&fit=crop&q=80&w=600",
-        "https://images.unsplash.com/photo-1589384267710-7a259678a59a?auto=format&fit=crop&q=80&w=600"
+        "https://images.unsplash.com/photo-1580481072645-022f9a6dbf27?auto=format&fit=crop&q=80&w=600"
       ],
       basePrice: 449
     },
@@ -672,7 +670,7 @@ async function main() {
       features: ["Digital Memory Keypad", "Under-Desk Wire Management Tray", "Ergonomic Desk Mat", "Anti-Collision Sensor System", "USB Charging Ports Panel"],
       images: [
         "https://images.unsplash.com/photo-1595515106969-1ce29566ff1c?auto=format&fit=crop&q=80&w=600",
-        "https://images.unsplash.com/photo-1530018607912-eff2df114f11?auto=format&fit=crop&q=80&w=600"
+        "https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?auto=format&fit=crop&q=80&w=600"
       ],
       basePrice: 399
     },
@@ -703,7 +701,7 @@ async function main() {
       ],
       features: ["Steel Lock Mechanism", "Rust-Resistant Frame Coating", "Scuff-Guard Rubber Feet", "Center Folding Design", "Sturdy Carry Handle"],
       images: [
-        "https://images.unsplash.com/photo-1530018607912-eff2df114f11?auto=format&fit=crop&q=80&w=600",
+        "https://images.unsplash.com/photo-1519167758481-83f550bb49b3?auto=format&fit=crop&q=80&w=600",
         "https://images.unsplash.com/photo-1518455027359-f3f8164ba6bd?auto=format&fit=crop&q=80&w=600"
       ],
       basePrice: 199
@@ -951,7 +949,7 @@ async function main() {
       features: ["Flat & Pointed Chisels Set", "Dual Lithium Smart Battery Pack", "Rapid Charger Dock Station", "Safety Protective Guard Shield", "Hard Plastic Tool Box Case"],
       images: [
         "https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&q=80&w=600",
-        "https://images.unsplash.com/photo-1520340356584-f9917d1ecc6f?auto=format&fit=crop&q=80&w=600"
+        "https://images.unsplash.com/photo-1581092160607-ee22621dd758?auto=format&fit=crop&q=80&w=600"
       ],
       basePrice: 399
     },
@@ -1002,7 +1000,7 @@ async function main() {
         const gallery = [
           spec.images[(i + 1) % spec.images.length],
           spec.images[(i + 2) % spec.images.length]
-        ]
+        ].filter((url, index, photos) => url !== image && photos.indexOf(url) === index)
         
         const amenities = [
           spec.features[i % spec.features.length],
