@@ -53,10 +53,10 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: "/icon.svg", type: "image/svg+xml" }
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48" },
+      { url: "/icon.svg?v=bag", type: "image/svg+xml", sizes: "any" }
     ],
-    shortcut: "/icon.svg",
-    apple: "/icon.svg",
+    apple: { url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" },
   },
 };
 
