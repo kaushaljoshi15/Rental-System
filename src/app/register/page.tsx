@@ -7,27 +7,19 @@ import { Button } from "@/components/ui/button"
 import { signIn } from "next-auth/react"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { toast } from "sonner"
 import { registerUser } from "@/actions/register"
 import Link from "next/link"
 import { 
-  ShoppingCart, 
-  ShieldCheck, 
-  Mail, 
-  Lock,
-  User,
-  Sparkles,
-  Eye,
-  EyeOff
-} from "lucide-react"
+ShieldCheck, Mail, Lock, User, Sparkles, Eye, EyeOff
+ } from "lucide-react"
 
 import { Logo } from "@/components/logo"
 
 export default function RegisterPage() {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
-  const [role, setRole] = useState("CUSTOMER") 
+  const role = "CUSTOMER"
   const [showPassword, setShowPassword] = useState(false)
 
   useEffect(() => {
@@ -67,11 +59,6 @@ export default function RegisterPage() {
       toast.error(result.error)
     } else if (result.warning) {
       toast.warning(result.warning)
-      if (result.verificationLink) {
-        setTimeout(() => {
-          toast.info(`Verification Link: ${result.verificationLink}`, { duration: 10000 })
-        }, 2000)
-      }
       router.push("/login")
     } else {
       toast.success(result.message || "Account created! Please check your email.")

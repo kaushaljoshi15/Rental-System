@@ -16,20 +16,8 @@ import {
   registerVendorStep2 
 } from "@/actions/vendor-register"
 import { 
-  ShoppingCart, 
-  ShieldCheck, 
-  Mail, 
-  Lock, 
-  User, 
-  Phone,
-  Building,
-  CheckCircle,
-  ArrowRight,
-  Sparkles,
-  MapPin,
-  PenTool,
-  LockKeyhole
-} from "lucide-react"
+ShieldCheck, Mail, Lock, User, Phone, Building, CheckCircle, ArrowRight, Sparkles, MapPin, PenTool, LockKeyhole
+ } from "lucide-react"
 
 import { Logo } from "@/components/logo"
 
@@ -106,17 +94,7 @@ export default function VendorRegisterPage() {
     } else {
       setPhoneOtpSent(true)
       setPhoneTimer(60)
-      if (res.gatewayError) {
-        toast.warning(
-          `Sandbox Mode: Real-time SMS failed. Use Sandbox OTP: ${res.otp}`,
-          {
-            description: res.gatewayError,
-            duration: 12000
-          }
-        )
-      } else {
-        toast.success("OTP sent to your phone!")
-      }
+      toast.success("OTP sent to your phone!")
     }
   }
 
@@ -134,17 +112,7 @@ export default function VendorRegisterPage() {
     } else {
       setEmailOtpSent(true)
       setEmailTimer(60)
-      if (res.gatewayError) {
-        toast.warning(
-          `Sandbox Mode: Real-time Email failed. Use Sandbox OTP: ${res.otp}`,
-          {
-            description: res.gatewayError,
-            duration: 12000
-          }
-        )
-      } else {
-        toast.success("OTP sent to your email!")
-      }
+      toast.success("OTP sent to your email!")
     }
   }
 

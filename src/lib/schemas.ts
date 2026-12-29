@@ -26,7 +26,7 @@ export const VendorKycSchema = z.object({
     .regex(/^[0-9]{12}$/, "Aadhaar number must be exactly 12 digits (numeric)"),
   panNumber: z.string()
     .regex(/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i, "Invalid PAN card format (e.g. ABCDE1234F)"),
-  kycDocUrl: z.string().url("Invalid KYC document URL"),
+  kycDocUrl: z.string().startsWith("/api/vendor-document/"),
 });
 
 // ==========================================

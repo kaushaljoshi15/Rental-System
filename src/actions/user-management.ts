@@ -1,18 +1,16 @@
 'use server'
 
+import { actor } from "@/lib/access"
 import { prisma } from "@/lib/prisma"
 import { revalidatePath } from "next/cache"
 
 export async function deleteUser(userId: string) {
   try {
-    // Prevent deleting the Master Admin
-    const user = await prisma.user.findUnique({ where: { id: userId } })
-    if (user?.email === "joshikaushald1596@gmail.com") {
-      return { success: false, message: "Cannot delete the Master Admin." }
-    }
+    const admin = await actor("ADMIN")
+    if (!admin || admin.id === userId) return { success: false, message: "Action denied." }
 
     await prisma.user.delete({
-      where: { id: userId },
+      where: { id: userId, role: { not: "ADMIN" } },
     })
     
     revalidatePath("/dashboard/admin/users")

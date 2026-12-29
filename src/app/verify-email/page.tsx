@@ -6,7 +6,7 @@ import Link from "next/link";
 export default async function VerifyEmailPage({ 
   searchParams 
 }: { 
-  searchParams: Promise<{ token?: string }> | { token?: string } 
+  searchParams: Promise<{ token?: string }>
 }) {
   const params = await Promise.resolve(searchParams);
   const token = params.token;

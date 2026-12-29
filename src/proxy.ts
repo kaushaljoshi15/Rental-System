@@ -3,7 +3,7 @@ import type { NextRequest } from 'next/server'
 
 /**
  * Enterprise Scraper & Anti-Cloning Middleware
- * 
+ *
  * Rejects automated site-cloning tools, offline browsers, and scraping bots.
  * Allows standard web browsers and verified search engine crawlers.
  */
@@ -36,7 +36,7 @@ const ALLOWED_BOTS = [
   'whatsapp',
 ]
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const userAgent = (request.headers.get('user-agent') || '').toLowerCase()
 
   // 1. Check if user-agent is a known search engine crawler

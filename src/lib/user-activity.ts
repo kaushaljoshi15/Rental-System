@@ -23,6 +23,16 @@ const STORAGE_KEY = "rentkart_user_intent_profile"
 const RECENT_IDS_KEY = "rentkart_recently_viewed"
 
 export const UserActivity = {
+  clear() {
+    try {
+      sessionStorage.removeItem(STORAGE_KEY)
+      sessionStorage.removeItem(RECENT_IDS_KEY)
+      window.dispatchEvent(new Event("rentkart-view"))
+    } catch {
+      // Storage may be disabled by the browser.
+    }
+  },
+
   // Record a product view
   recordProduct(product: {
     id: string
@@ -56,7 +66,7 @@ export const UserActivity = {
 
       // 2. Update simple ID list for backward compatibility
       const idList = profile.recentProducts.map((p) => p.id)
-      localStorage.setItem(RECENT_IDS_KEY, JSON.stringify(idList))
+      sessionStorage.setItem(RECENT_IDS_KEY, JSON.stringify(idList))
 
       // 3. Update category affinity
       if (product.categorySlug) {
@@ -80,7 +90,7 @@ export const UserActivity = {
         ? Math.round(totalPrice / profile.recentProducts.length) 
         : 1000
 
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile))
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(profile))
       window.dispatchEvent(new CustomEvent("rentkart-activity-updated", { detail: profile }))
     } catch (e) {
       console.error("Failed to record product activity:", e)
@@ -106,7 +116,7 @@ export const UserActivity = {
       profile.dominantCategory = this.calculateDominant(profile.categoryAffinities)
       profile.totalInteractions += 1
 
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile))
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(profile))
       window.dispatchEvent(new CustomEvent("rentkart-activity-updated", { detail: profile }))
     } catch (e) {
       console.error("Failed to record category visit:", e)
@@ -126,13 +136,15 @@ export const UserActivity = {
     }
 
     try {
-      const raw = localStorage.getItem(STORAGE_KEY)
+      const raw = sessionStorage.getItem(STORAGE_KEY)
       if (raw) {
-        return JSON.parse(raw)
+        const parsed = JSON.parse(raw)
+        if (Array.isArray(parsed?.recentProducts) && parsed.recentProducts.every((p: TrackedProduct) =>
+          p && typeof p.id === "string")) return parsed
       }
 
       // Migrate from old simple IDs if present
-      const oldRaw = localStorage.getItem(RECENT_IDS_KEY)
+      const oldRaw = sessionStorage.getItem(RECENT_IDS_KEY)
       const oldIds: string[] = oldRaw ? JSON.parse(oldRaw) : []
       return {
         recentProducts: oldIds.map((id) => ({
@@ -146,7 +158,7 @@ export const UserActivity = {
         averagePrice: 1000,
         totalInteractions: oldIds.length
       }
-    } catch (e) {
+    } catch {
       return {
         recentProducts: [],
         categoryAffinities: {},

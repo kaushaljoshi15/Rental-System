@@ -1,5 +1,6 @@
 'use server'
 
+import { actor } from "@/lib/access"
 import { auth } from "@/auth"
 
 import { prisma } from "@/lib/prisma";
@@ -10,7 +11,6 @@ import { revalidatePath } from "next/cache";
 
 // Create admin account (only reserved admin email can create)
 export async function createAdmin(formData: FormData) {
-  const RESERVED_ADMIN_EMAIL = "joshikaushald1596@gmail.com";
   
   // Check if current user is the reserved admin
   const session = await auth();
@@ -20,7 +20,7 @@ export async function createAdmin(formData: FormData) {
   }
 
   // Only the reserved admin email can create other admins
-  if (session.user.email?.toLowerCase() !== RESERVED_ADMIN_EMAIL.toLowerCase()) {
+  if (!session.user.isMasterAdmin) {
     return { error: "Only the reserved admin email can create admin accounts." };
   }
 
@@ -72,8 +72,8 @@ export async function createAdmin(formData: FormData) {
       message: `Admin account created successfully for ${email}` 
     };
 
-  } catch (e) {
-    console.error("Admin creation error:", e instanceof Error ? e.message : e);
+  } catch {
+    console.error("Admin creation error:")
     return { error: "Failed to create admin account. Please try again." };
   }
 }
@@ -134,8 +134,8 @@ export async function createCategory(formData: FormData) {
     revalidatePath("/dashboard/admin/settings");
     return { success: true, message: `Category "${name}" created successfully!` };
 
-  } catch (error) {
-    console.error("Create Category Error:", error instanceof Error ? error.message : error);
+  } catch {
+    console.error("Create Category Error:")
     return { error: "Failed to create category." };
   }
 }
@@ -185,8 +185,8 @@ export async function deleteCategory(categoryId: string) {
     revalidatePath("/dashboard/admin/settings");
     return { success: true, message: `Category "${category.name}" deleted successfully!` };
 
-  } catch (error) {
-    console.error("Delete Category Error:", error instanceof Error ? error.message : error);
+  } catch {
+    console.error("Delete Category Error:")
     return { error: "Failed to delete category." };
   }
 }
@@ -249,8 +249,8 @@ export async function approveProduct(productId: string) {
     revalidatePath(`/products/${productId}`);
     return { success: true, message: `Product "${product.name}" approved successfully!` };
 
-  } catch (error) {
-    console.error("Approve Product Error:", error);
+  } catch {
+    console.error("Approve Product Error:")
     return { success: false, message: "Failed to approve product." };
   }
 }
@@ -311,8 +311,8 @@ export async function rejectProduct(productId: string) {
     revalidatePath("/dashboard/admin/products");
     return { success: true, message: `Product "${product.name}" rejected and deleted.` };
 
-  } catch (error) {
-    console.error("Reject Product Error:", error);
+  } catch {
+    console.error("Reject Product Error:")
     return { success: false, message: "Failed to reject product." };
   }
 }
@@ -333,7 +333,7 @@ export async function approveVendor(vendorId: string) {
 
   try {
     const vendor = await prisma.user.findUnique({
-      where: { id: vendorId }
+      where: { id: vendorId, role: "VENDOR" }
     });
 
     if (!vendor) {
@@ -342,7 +342,7 @@ export async function approveVendor(vendorId: string) {
 
     // Update vendor to verified
     await prisma.user.update({
-      where: { id: vendorId },
+      where: { id: vendorId, role: "VENDOR" },
       data: { 
         isVerifiedVendor: true,
         kycStatus: "VERIFIED"
@@ -374,8 +374,8 @@ export async function approveVendor(vendorId: string) {
     revalidatePath("/dashboard/admin");
     return { success: true, message: `Vendor "${vendor.companyName || vendor.name}" approved successfully!` };
 
-  } catch (error) {
-    console.error("Approve Vendor Error:", error);
+  } catch {
+    console.error("Approve Vendor Error:")
     return { success: false, message: "Failed to approve vendor." };
   }
 }
@@ -396,7 +396,7 @@ export async function rejectVendor(vendorId: string) {
 
   try {
     const vendor = await prisma.user.findUnique({
-      where: { id: vendorId }
+      where: { id: vendorId, role: "VENDOR" }
     });
 
     if (!vendor) {
@@ -405,7 +405,7 @@ export async function rejectVendor(vendorId: string) {
 
     // Update vendor to rejected
     await prisma.user.update({
-      where: { id: vendorId },
+      where: { id: vendorId, role: "VENDOR" },
       data: { 
         isVerifiedVendor: false,
         kycStatus: "REJECTED"
@@ -437,10 +437,28 @@ export async function rejectVendor(vendorId: string) {
     revalidatePath("/dashboard/admin");
     return { success: true, message: `Vendor "${vendor.companyName || vendor.name}" rejected.` };
 
-  } catch (error) {
-    console.error("Reject Vendor Error:", error);
+  } catch {
+    console.error("Reject Vendor Error:")
     return { success: false, message: "Failed to reject vendor." };
   }
 }
 
 
+
+export async function getVendorVerification(vendorId: string) {
+  const admin = await actor("ADMIN")
+  if (!admin || typeof vendorId !== "string" || !vendorId) return null
+  const details = await prisma.user.findFirst({
+    where: { id: vendorId, role: "VENDOR" },
+    select: { gstin: true, phoneNumber: true, address: true, aadhaarNumber: true,
+      panNumber: true, signature: true, bankDetails: true, kycDocUrl: true }
+  })
+  if (!details) return null
+  await prisma.auditLog.create({ data: {
+    userId: admin.id, action: "VIEW_VENDOR_VERIFICATION", entityType: "User", entityId: vendorId
+  } })
+  return {
+    ...details,
+    kycDocUrl: details.kycDocUrl === "/api/vendor-document/" + vendorId ? details.kycDocUrl : null
+  }
+}

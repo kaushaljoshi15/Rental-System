@@ -10,15 +10,8 @@ import { Card, CardContent } from "@/components/ui/card"
 import { toast } from "sonner"
 import Link from "next/link"
 import { 
-  ShoppingCart, 
-  ShieldCheck, 
-  Truck, 
-  RotateCcw, 
-  Mail, 
-  Lock,
-  Eye,
-  EyeOff
-} from "lucide-react"
+ShieldCheck, Truck, RotateCcw, Mail, Lock, Eye, EyeOff
+ } from "lucide-react"
 
 import { Logo } from "@/components/logo"
 

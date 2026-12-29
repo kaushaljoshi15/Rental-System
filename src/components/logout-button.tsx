@@ -1,11 +1,13 @@
 'use client'
 
+import { UserActivity } from "@/lib/user-activity"
 import { signOut } from "next-auth/react";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
 
 export default function LogoutButton() {
   const handleLogout = () => {
+    UserActivity.clear()
     signOut({ callbackUrl: "/login" });
   };
 
@@ -20,6 +22,7 @@ export default function LogoutButton() {
 export function LogoutLink({ className, children }: { className?: string; children: React.ReactNode }) {
   const handleLogout = (e: React.MouseEvent) => {
     e.preventDefault();
+    UserActivity.clear()
     signOut({ callbackUrl: "/login" });
   };
 

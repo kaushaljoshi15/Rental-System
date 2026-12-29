@@ -31,10 +31,10 @@ export async function requestPasswordReset(email: string) {
     // Send Email
     await sendPasswordResetEmail(user.email, token)
 
-    return { success: true, message: "Reset link sent to your email." }
+    return { success: true, message: "If an account exists, a reset link has been sent." }
 
-  } catch (error) {
-    console.error("Reset error:", error)
+  } catch {
+    console.error("Reset error:")
     return { error: "Something went wrong. Please try again." }
   }
 }
@@ -42,6 +42,7 @@ export async function requestPasswordReset(email: string) {
 // 2. Perform the Reset
 export async function resetPassword(token: string, newPassword: string) {
   try {
+    if (!token || typeof token !== "string" || !newPassword || newPassword.length < 8) return { error: "Invalid token or password." }
     const user = await prisma.user.findFirst({
       where: {
         resetToken: token,
@@ -56,7 +57,7 @@ export async function resetPassword(token: string, newPassword: string) {
     const hashedPassword = await bcrypt.hash(newPassword, 10)
 
     await prisma.user.update({
-      where: { id: user.id },
+      where: { id: user.id, resetToken: token, resetTokenExpiry: { gt: new Date() } },
       data: {
         password: hashedPassword,
         resetToken: null,
@@ -66,8 +67,8 @@ export async function resetPassword(token: string, newPassword: string) {
 
     return { success: true, message: "Password updated successfully!" }
 
-  } catch (error) {
-    console.error("Reset password error:", error)
+  } catch {
+    console.error("Reset password error:")
     return { error: "Failed to reset password." }
   }
 }

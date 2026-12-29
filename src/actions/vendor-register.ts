@@ -2,21 +2,25 @@
 'use server'
 
 import { prisma } from "@/lib/prisma"
+import { randomInt, randomUUID } from "node:crypto"
 import bcrypt from "bcryptjs"
 import nodemailer from "nodemailer"
 import twilio from "twilio"
 
 // Configure Nodemailer Transporter using environment variables or fallbacks
-const smtpHost = process.env.SMTP_HOST || 'smtp.gmail.com'
+const smtpHost = process.env.SMTP_HOST?.trim()
 const smtpPort = parseInt(process.env.SMTP_PORT || '587')
-const smtpUser = process.env.SMTP_USER || 'rental.system.otp@gmail.com'
-const smtpPass = process.env.SMTP_PASS || 'dummypassword'
+const smtpUser = process.env.SMTP_USER
+const smtpPass = process.env.SMTP_PASS
 const smtpFrom = process.env.SMTP_FROM || smtpUser
 
 const transporter = nodemailer.createTransport({
   host: smtpHost,
   port: smtpPort,
   secure: smtpPort === 465,
+  requireTLS: smtpPort !== 465,
+  connectionTimeout: 10000,
+  socketTimeout: 15000,
   auth: {
     user: smtpUser,
     pass: smtpPass,
@@ -28,6 +32,17 @@ const twilioAccountSid = process.env.TWILIO_ACCOUNT_SID
 const twilioAuthToken = process.env.TWILIO_AUTH_TOKEN
 const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER
 
+function destination(type: string, value: string) {
+  if (typeof value !== "string") return ""
+  if (type === "EMAIL") {
+    const email = value.trim().toLowerCase()
+    return email.length <= 254 && /^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(email) ? email : ""
+  }
+  const phone = value.replace(/[\s()-]/g, "")
+  if (/^[6-9]\d{9}$/.test(phone)) return "+91" + phone
+  return /^\+[1-9]\d{9,14}$/.test(phone) ? phone : ""
+}
+
 /**
  * Generates and sends a 6-digit OTP to either Email or Phone.
  */
@@ -38,32 +53,31 @@ export async function sendOtpAction(
 ) {
   if (!value) return { error: "Value is required." }
 
-  const formattedValue = value.trim().toLowerCase()
-  const otp = Math.floor(100000 + Math.random() * 900000).toString()
+  const formattedValue = destination(type, value)
+  const otp = randomInt(100000, 1000000).toString()
   const expiresAt = new Date(Date.now() + 10 * 60 * 1000) // 10 minutes from now
 
   try {
-    // 1. Clear previous OTPs for this value
-    await prisma.otpVerification.deleteMany({
-      where: { value: formattedValue }
-    })
-
-    // 2. Save new OTP in db
-    await prisma.otpVerification.create({
-      data: {
-        type,
-        value: formattedValue,
-        otp,
-        expiresAt
-      }
-    })
-
-    // 3. Send/Log OTP
+    if (!["EMAIL", "PHONE"].includes(type) || !formattedValue) return { error: "Invalid destination." }
+    const available = type === "EMAIL"
+      ? smtpHost && smtpUser?.trim() && smtpPass?.trim() && smtpFrom?.trim()
+      : twilioAccountSid?.trim() && twilioAuthToken?.trim() && twilioPhoneNumber?.trim()
+    if (!available) return { error: "Verification delivery is not configured." }
+    const record = await prisma.$transaction(async tx => {
+      const recent = await tx.otpVerification.findFirst({
+        where: { type, value: formattedValue, createdAt: { gt: new Date(Date.now() - 60000) } }
+      })
+      if (recent) return null
+      await tx.otpVerification.deleteMany({ where: { type, value: formattedValue } })
+      return tx.otpVerification.create({ data: { type, value: formattedValue, otp, expiresAt } })
+    }, { isolationLevel: "Serializable" })
+    if (!record) return { error: "Wait a minute before requesting another code." }
+    async function deliveryFailed() {
+      await prisma.otpVerification.updateMany({ where: { id: record!.id },
+        data: { expiresAt: new Date(), attempts: 5 } })
+      return { error: "Verification delivery unavailable. Please retry in a minute." }
+    }
     if (type === 'EMAIL') {
-      // Print backup to terminal console for local developer access
-      console.log("\n----------------------------------------------------------");
-      console.log(`✉️  [NODEMAILER] EMAIL OTP FOR ${formattedValue}: ${otp} (Context: ${context})`);
-      console.log("----------------------------------------------------------\n");
 
       // Custom templates based on context
       const isProfileUpdate = context === 'PROFILE_UPDATE'
@@ -76,7 +90,7 @@ export async function sendOtpAction(
 
       // Attempt SMTP send
       try {
-        await transporter.sendMail({
+        const sent = await transporter.sendMail({
           from: `"${fromName}" <${smtpFrom}>`,
           to: formattedValue,
           subject: mailSubject,
@@ -96,49 +110,27 @@ export async function sendOtpAction(
             </div>
           `
         })
-      } catch (smtpErr: any) {
-        console.error("❌ NODEMAILER SMTP SEND FAILURE:", smtpErr)
-        return { 
-          success: true, 
-          message: "OTP generated in sandbox mode.",
-          otp,
-          gatewayError: `Email failed to send. Error: ${smtpErr.message || smtpErr}`
-        }
+        if (!sent.accepted.length) return await deliveryFailed()
+      } catch {
+        return await deliveryFailed()
       }
     } else {
-      // Attempt Twilio SMS send
-      if (!twilioAccountSid || !twilioAuthToken || !twilioPhoneNumber) {
-        return {
-          success: true,
-          message: "OTP generated in sandbox mode.",
-          otp,
-          gatewayError: "SMS gateway configurations are missing (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER)."
-        }
-      }
-
+      if (!twilioPhoneNumber) return await deliveryFailed()
       try {
         const client = twilio(twilioAccountSid, twilioAuthToken)
-        await client.messages.create({
+        const sent = await client.messages.create({
           body: `Your RentKart Seller Hub OTP code is: ${otp}. It is valid for 10 minutes.`,
           from: twilioPhoneNumber,
           to: formattedValue
         })
-        console.log(`✅ [TWILIO] SMS OTP successfully sent to ${formattedValue}`)
-      } catch (twilioErr: any) {
-        console.error("❌ TWILIO SMS SEND FAILURE:", twilioErr)
-        return {
-          success: true,
-          message: "OTP generated in sandbox mode.",
-          otp,
-          gatewayError: `SMS failed to send. Error: ${twilioErr.message || twilioErr}`
-        }
+        if (!sent.sid || sent.status === "failed" || sent.status === "undelivered") return await deliveryFailed()
+      } catch {
+        return await deliveryFailed()
       }
     }
-
-    return { success: true, message: `OTP sent successfully to ${value}.` }
-
-  } catch (err) {
-    console.error("❌ SEND OTP ERROR:", err)
+    return { success: true, message: "Your verification code was sent." }
+  } catch {
+    console.error("❌ SEND OTP ERROR:")
     return { error: "Failed to send OTP code." }
   }
 }
@@ -147,9 +139,10 @@ export async function sendOtpAction(
  * Validates a single OTP code.
  */
 export async function verifyOtpAction(type: 'EMAIL' | 'PHONE', value: string, otp: string) {
-  if (!value || !otp) return { error: "Missing value or OTP." }
+  if (!["EMAIL", "PHONE"].includes(type) || !value || !otp) return { error: "Missing value or OTP." }
 
-  const formattedValue = value.trim().toLowerCase()
+  const formattedValue = destination(type, value)
+  if (!formattedValue || typeof otp !== "string" || !/^\d{6}$/.test(otp.trim())) return { error: "Invalid verification code." }
   const cleanOtp = otp.trim()
 
   try {
@@ -157,25 +150,25 @@ export async function verifyOtpAction(type: 'EMAIL' | 'PHONE', value: string, ot
       where: {
         type,
         value: formattedValue,
-        otp: cleanOtp
+        attempts: { lt: 5 }
       },
       orderBy: { createdAt: 'desc' }
     })
 
-    if (!record) {
-      console.log(`❌ [OTP VERIFICATION FAILED] No matching OTP "${cleanOtp}" record found in DB for ${formattedValue}`);
+    if (record && record.otp !== cleanOtp) {
+      await prisma.otpVerification.update({ where: { id: record.id }, data: { attempts: { increment: 1 } } })
+    }
+    if (!record || record.otp !== cleanOtp) {
       return { success: false, error: "Incorrect OTP code." }
     }
 
     if (new Date() > record.expiresAt) {
-      console.log(`❌ [OTP VERIFICATION FAILED] OTP record matches, but it has expired (Expired at: ${record.expiresAt.toISOString()})`);
       return { success: false, error: "OTP code has expired." }
     }
 
-    console.log(`✅ [OTP VERIFICATION SUCCESS] OTP verified successfully for ${formattedValue}`);
     return { success: true }
-  } catch (err) {
-    console.error("❌ VERIFY OTP ERROR:", err)
+  } catch {
+    console.error("❌ VERIFY OTP ERROR:")
     return { success: false, error: "Verification failed." }
   }
 }
@@ -197,7 +190,7 @@ export async function registerVendorStep1(formData: FormData) {
   }
 
   const formattedEmail = email.trim().toLowerCase()
-  const formattedPhone = phone.trim()
+  const formattedPhone = destination("PHONE", phone)
 
   try {
     // 1. Check if user already exists
@@ -222,7 +215,15 @@ export async function registerVendorStep1(formData: FormData) {
 
     // 4. Hash password and insert user with VENDOR role
     const hashedPassword = await bcrypt.hash(password, 10)
-    const newUser = await prisma.user.create({
+    const continuation = randomUUID()
+    await prisma.$transaction(async tx => {
+      for (const [type, value, code] of [["EMAIL", formattedEmail, emailOtp], ["PHONE", formattedPhone, phoneOtp]]) {
+        const used = await tx.otpVerification.deleteMany({
+          where: { type, value, otp: code.trim(), expiresAt: { gt: new Date() }, attempts: { lt: 5 } }
+        })
+        if (used.count !== 1) throw new Error("Verification expired")
+      }
+      const newUser = await tx.user.create({
       data: {
         name,
         email: formattedEmail,
@@ -236,15 +237,14 @@ export async function registerVendorStep1(formData: FormData) {
       }
     })
 
-    // 5. Clean OTP records
-    await prisma.otpVerification.deleteMany({
-      where: { value: { in: [formattedEmail, formattedPhone.toLowerCase()] } }
+      await tx.otpVerification.create({
+        data: { type: "VENDOR_SETUP", value: newUser.id, otp: continuation, expiresAt: new Date(Date.now() + 1800000) }
+      })
     })
+    return { success: true, userId: continuation }
 
-    return { success: true, userId: newUser.id }
-
-  } catch (err) {
-    console.error("❌ STEP 1 REGISTRATION ERROR:", err)
+  } catch {
+    console.error("❌ STEP 1 REGISTRATION ERROR:")
     return { error: "Signup failed. Please try again." }
   }
 }
@@ -264,9 +264,14 @@ export async function registerVendorStep2(
   }
 
   try {
-    // Update user in Prisma database
-    await prisma.user.update({
-      where: { id: userId },
+    await prisma.$transaction(async tx => {
+      const ticket = await tx.otpVerification.findFirst({
+        where: { type: "VENDOR_SETUP", otp: userId, expiresAt: { gt: new Date() } }
+      })
+      if (!ticket) throw new Error("Expired setup")
+      await tx.otpVerification.delete({ where: { id: ticket.id } })
+      await tx.user.update({
+      where: { id: ticket.value, role: "VENDOR", isVerifiedVendor: false },
       data: {
         companyName: companyName.trim(),
         gstin: gstin.trim().toUpperCase(),
@@ -275,11 +280,12 @@ export async function registerVendorStep2(
         isVerifiedVendor: false,
         kycStatus: "PENDING" // Requires admin validation/approval to go live
       }
+      })
     })
 
     return { success: true }
-  } catch (err) {
-    console.error("❌ STEP 2 REGISTRATION ERROR:", err)
+  } catch {
+    console.error("❌ STEP 2 REGISTRATION ERROR:")
     return { error: "Failed to save business details." }
   }
 }
@@ -291,10 +297,10 @@ export async function registerVendorStep2(
 export async function validatePhoneNumberAction(phoneNumber: string) {
   if (!phoneNumber) return { error: "Phone number is required." }
   
-  const cleanPhone = phoneNumber.replace(/\s+/g, "")
+  const cleanPhone = destination("PHONE", phoneNumber)
   const phoneRegex = /^\+[1-9]\d{9,14}$/
   if (!phoneRegex.test(cleanPhone)) {
-    return { error: "Please enter a valid phone number starting with + and country code (e.g., +918160278562)." }
+    return { error: "Please enter a valid phone number starting with + and country code." }
   }
 
   const twilioAccountSid = process.env.TWILIO_ACCOUNT_SID
@@ -314,11 +320,11 @@ export async function validatePhoneNumberAction(phoneNumber: string) {
     }
     
     return { success: true, message: "Phone number verified as active and valid." }
-  } catch (err: any) {
-    console.error("❌ TWILIO PHONE LOOKUP FAILURE:", err)
+  } catch (err) {
+    console.error("❌ TWILIO PHONE LOOKUP FAILURE:")
     // If Twilio fails with a lookup error (like invalid number), report it.
     // Standard Twilio invalid code is 20404.
-    if (err.status === 404 || err.code === 20404) {
+    if (err && typeof err === "object" && (("status" in err && err.status === 404) || ("code" in err && err.code === 20404))) {
       return { error: "This phone number is not registered or active in the carrier network." }
     }
     return { success: true, message: "Phone number format validated (Gateway offline)." }

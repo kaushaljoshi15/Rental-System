@@ -69,7 +69,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             role: roleName,
           };
         } catch (error) {
-          console.error("Auth error:", error);
+          console.error("Auth error:")
           throw error;
         }
       },
@@ -78,22 +78,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async signIn({ user, account, profile }) {
       if (account?.provider === "google") {
-        if (!user.email) return false;
+        if (!user.email || profile?.email_verified !== true) return false;
 
         const emailLower = user.email.toLowerCase();
         try {
           const cookieStore = await cookies();
           const targetRole = cookieStore.get("next-auth.target-role")?.value || "CUSTOMER";
 
-          const RESERVED_ADMIN_EMAIL = "joshikaushald1596@gmail.com";
-          const isMasterAdminEmail = emailLower === RESERVED_ADMIN_EMAIL.toLowerCase();
-
           const existingUser = await prisma.user.findUnique({
             where: { email: emailLower },
           });
 
           if (!existingUser) {
-            const randomPassword = Math.random().toString(36) + Date.now().toString();
+            const randomPassword = crypto.randomUUID();
             const hashedPassword = await bcrypt.hash(randomPassword, 10);
 
             await prisma.user.create({
@@ -101,26 +98,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
                 email: emailLower,
                 name: user.name || emailLower.split("@")[0],
                 password: hashedPassword,
-                role: isMasterAdminEmail ? "ADMIN" : targetRole,
+                role: targetRole === "VENDOR" ? "VENDOR" : "CUSTOMER",
                 emailVerified: new Date(),
                 image: user.image || null,
               },
             });
-          } else {
-            if (isMasterAdminEmail && existingUser.role !== "ADMIN") {
-              await prisma.user.update({
-                where: { email: emailLower },
-                data: { role: "ADMIN" },
-              });
-            } else if (targetRole === "VENDOR" && existingUser.role === "CUSTOMER") {
-              await prisma.user.update({
-                where: { email: emailLower },
-                data: { role: "VENDOR" },
-              });
-            }
           }
-        } catch (error) {
-          console.error("Google sign-in sync error:", error);
+        } catch {
+          console.error("Google sign-in sync error:")
           return false;
         }
       }
@@ -128,8 +113,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     async session({ session, token }) {
       if (session.user) {
-        (session.user as any).role = token.role as string;
-        (session.user as any).id = token.id as string;
+        session.user.role = token.role as string;
+        session.user.id = token.id as string;
+        session.user.isMasterAdmin = token.role === "ADMIN" && !!token.email &&
+          token.email === process.env.MASTER_ADMIN_EMAIL?.trim().toLowerCase();
         if (token.email) {
           session.user.email = token.email.toLowerCase();
         }
@@ -138,7 +125,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
     async jwt({ token, user }) {
       if (user) {
-        token.role = (user as any).role;
+        token.role = user.role;
         token.id = user.id;
         if (user.email) {
           token.email = user.email.toLowerCase();
@@ -148,6 +135,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             where: { email: token.email },
             select: { id: true, role: true },
           });
+          if (!dbUser) return null;
           if (dbUser) {
             token.role = dbUser.role;
             token.id = dbUser.id;
@@ -158,6 +146,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           where: { email: (token.email as string).toLowerCase() },
           select: { id: true, role: true },
         });
+        if (!dbUser || dbUser.id !== token.id) return null;
         if (dbUser) {
           token.role = dbUser.role;
           token.id = dbUser.id;
