@@ -1,28 +1,23 @@
 "use client"
 
+import { isDisplayImage } from "@/lib/listing-image"
 import { useState, useMemo } from "react"
 import Link from "next/link"
-import { Search, Clock, Building, CheckCircle2, Package, X, ChevronRight } from "lucide-react"
-import { Card } from "@/components/ui/card"
+import { Search, Clock, Building, Package, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { InvoicePrintButton } from "@/components/invoice-print-button"
 import { CancelButton } from "@/components/customer/cancel-button"
 import { calculateHallRent } from "@/lib/pricing"
 
 interface OrdersListClientProps {
-  orders: any[]
+  orders: import("@/context/customer-context").CustomerData["user"]["orders"]
   userName: string
   userEmail: string
-  userPhone: string
-  userAddress: any
+  userPhone: string | null
+  userAddress: string | null
 }
 
 export function OrdersListClient({
   orders,
-  userName,
-  userEmail,
-  userPhone,
-  userAddress
 }: OrdersListClientProps) {
   const [searchQuery, setSearchQuery] = useState("")
   const [statusFilter, setStatusFilter] = useState("ALL")
@@ -37,10 +32,10 @@ export function OrdersListClient({
       const query = searchQuery.toLowerCase().trim()
       result = result.filter((order) => {
         const orderIdMatch = order.id.toLowerCase().includes(query)
-        const productMatch = order.lines.some((line: any) =>
+        const productMatch = order.lines.some((line) =>
           line.product.name.toLowerCase().includes(query)
         )
-        const vendorMatch = order.lines.some((line: any) =>
+        const vendorMatch = order.lines.some((line) =>
           (line.product.vendor?.companyName || line.product.vendor?.name || "").toLowerCase().includes(query)
         )
         return orderIdMatch || productMatch || vendorMatch
@@ -91,7 +86,7 @@ export function OrdersListClient({
   return (
     <div className="space-y-3 md:space-y-6">
       {/* Search and Filters panel */}
-      <div className="sticky top-[56px] md:relative md:top-auto z-30 flex flex-col md:flex-row gap-2 md:gap-3 items-center bg-white/95 backdrop-blur-md md:bg-slate-50/50 border-x-0 border-t-0 border-b border-slate-100 md:border md:border-slate-200/60 pt-2 pb-2 px-4 md:p-3 rounded-none md:rounded-2xl -mx-4 md:mx-0 shadow-[0_2px_15px_rgba(0,0,0,0.02)] md:shadow-none">
+      <div className="sticky top-[calc(56px+env(safe-area-inset-top))] md:relative md:top-auto z-30 flex flex-col md:flex-row gap-2 md:gap-3 items-center bg-white/95 backdrop-blur-md md:bg-slate-50/50 border-x-0 border-t-0 border-b border-slate-100 md:border md:border-slate-200/60 pt-2 pb-2 px-4 md:p-3 rounded-none md:rounded-2xl -mx-4 md:mx-0 shadow-[0_2px_15px_rgba(0,0,0,0.02)] md:shadow-none">
         {/* Search Input */}
         <div className="relative w-full md:flex-1">
           <Search className={`absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 transition-colors ${searchQuery ? "text-[#C5A880]" : "text-slate-400"}`} />
@@ -166,7 +161,7 @@ export function OrdersListClient({
           </div>
         ) : (
           <div className="md:space-y-4 border-y border-slate-150 md:border-0 -mx-4 md:mx-0 bg-white md:bg-transparent shadow-xs md:shadow-none">
-            {filteredOrders.map((order: any) => {
+            {filteredOrders.map((order) => {
               const start = new Date(order.startDate)
               const end = new Date(order.endDate)
               const duration = Math.round((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1
@@ -193,11 +188,11 @@ export function OrdersListClient({
 
                   {/* Rented Assets list */}
                   <div className="space-y-2">
-                    {order.lines.map((line: any) => (
+                    {order.lines.map((line) => (
                       <div key={line.id} className="flex items-center justify-between gap-3 md:bg-slate-50/40 p-0.5 md:p-3 rounded-xl md:border md:border-slate-100 transition-colors">
                         <div className="flex gap-2.5 items-center min-w-0">
                           <div className="w-10 h-10 md:w-14 md:h-14 bg-white border border-slate-200/60 rounded-lg md:rounded-xl overflow-hidden shrink-0 flex items-center justify-center shadow-xs">
-                            {line.product.image ? (
+                            {isDisplayImage(line.product.image) ? (
                               <img src={line.product.image} alt={line.product.name} className="w-full h-full object-cover" />
                             ) : (
                               <Building className="w-4 h-4 md:w-5 md:h-5 text-slate-350" />

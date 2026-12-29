@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, useRef } from "react"
+import { useCallback } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { 
   registerAsDriver, 
@@ -10,22 +11,8 @@ import {
   updateDeliveryStatus 
 } from "@/actions/delivery"
 import { 
-  Truck, 
-  Navigation, 
-  Package, 
-  MapPin, 
-  User as UserIcon, 
-  Phone, 
-  CheckCircle2, 
-  Clock, 
-  Loader2, 
-  RefreshCw, 
-  TrendingUp, 
-  Activity,
-  AlertCircle,
-  ExternalLink,
-  Coins
-} from "lucide-react"
+Truck, Navigation, Package, MapPin, User as UserIcon, Phone, CheckCircle2, Loader2, RefreshCw, Activity, AlertCircle, ExternalLink, Coins
+ } from "lucide-react"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -60,7 +47,7 @@ interface DriverDashboardClientProps {
 
 export function DriverDashboardClient({ initialUser }: DriverDashboardClientProps) {
   const router = useRouter()
-  const [profile, setProfile] = useState<any>(initialUser.deliveryProfile)
+  const [profile, setProfile] = useState(initialUser.deliveryProfile)
   
   // Registration form states
   const [vehicleNumber, setVehicleNumber] = useState("")
@@ -68,18 +55,18 @@ export function DriverDashboardClient({ initialUser }: DriverDashboardClientProp
   const [registering, setRegistering] = useState(false)
 
   // Delivery states
-  const [availableJobs, setAvailableJobs] = useState<any[]>([])
-  const [activeJob, setActiveJob] = useState<any | null>(null)
+  const [handover, setHandover] = useState("")
+  const [availableJobs, setAvailableJobs] = useState<NonNullable<Awaited<ReturnType<typeof getAvailableDeliveries>>["deliveries"]>>([])
+  const [activeJob, setActiveJob] = useState<NonNullable<Awaited<ReturnType<typeof getDriverActiveDelivery>>["delivery"]> | null>(null)
   const [loadingJobs, setLoadingJobs] = useState(false)
   const [loadingActive, setLoadingActive] = useState(false)
   const [actionLoading, setActionLoading] = useState<string | null>(null)
 
-  // Geolocation watch refs
-  const watchIdRef = useRef<number | null>(null)
-  const lastLocationRef = useRef<{ lat: number; lng: number; time: number } | null>(null)
+  const [gpsMessage, setGpsMessage] = useState("Waiting for a location fix…")
+  const trackingId = activeJob?.id
 
   // Load available deliveries & active delivery
-  const fetchDeliveriesData = async () => {
+  const fetchDeliveriesData = useCallback(async () => {
     if (!profile) return
     setLoadingJobs(true)
     setLoadingActive(true)
@@ -96,13 +83,13 @@ export function DriverDashboardClient({ initialUser }: DriverDashboardClientProp
       if (availableRes.success && availableRes.deliveries) {
         setAvailableJobs(availableRes.deliveries)
       }
-    } catch (err) {
+    } catch {
       toast.error("Failed to sync delivery jobs.")
     } finally {
       setLoadingJobs(false)
       setLoadingActive(false)
     }
-  }
+  }, [profile])
 
   useEffect(() => {
     if (profile) {
@@ -111,86 +98,50 @@ export function DriverDashboardClient({ initialUser }: DriverDashboardClientProp
       const interval = setInterval(fetchDeliveriesData, 20000)
       return () => clearInterval(interval)
     }
-  }, [profile])
+  }, [profile, fetchDeliveriesData])
 
-  // Geolocation tracker for active delivery
+  // Polling replaces the job object every 20 seconds. Only restart GPS when its ID changes.
   useEffect(() => {
-    if (!profile || !activeJob) {
-      // Clear tracking if no active job
-      if (watchIdRef.current !== null) {
-        navigator.geolocation.clearWatch(watchIdRef.current)
-        watchIdRef.current = null
-      }
-      lastLocationRef.current = null
-      return
-    }
-
+    if (!trackingId) return
     if (!navigator.geolocation) {
-      toast.error("Geolocation is not supported. Coordinates streaming disabled.")
+      toast.error("This device does not support location sharing.")
       return
     }
-
-    // Start watching position
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords
-        const now = Date.now()
-
-        let shouldUpdate = false
-
-        if (!lastLocationRef.current) {
-          shouldUpdate = true
-        } else {
-          const metersMoved = getDistanceInMeters(
-            lastLocationRef.current.lat,
-            lastLocationRef.current.lng,
-            latitude,
-            longitude
-          )
-          const secondsElapsed = (now - lastLocationRef.current.time) / 1000
-
-          // Update if moved > 15 meters OR if 30 seconds have passed
-          if (metersMoved > 15 || secondsElapsed >= 30) {
-            shouldUpdate = true
-          }
+    let last: { lat: number; lng: number; time: number } | undefined
+    let inFlight = false
+    const abort = new AbortController()
+    const watch = navigator.geolocation.watchPosition(async position => {
+      if (abort.signal.aborted || inFlight) return
+      const { latitude, longitude } = position.coords
+      const now = Date.now()
+      if (last && now - last.time < 30000 && getDistanceInMeters(last.lat, last.lng, latitude, longitude) < 15) return
+      inFlight = true
+      try {
+        const response = await fetch("/api/delivery/gps", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ deliveryId: trackingId, latitude, longitude }), signal: abort.signal
+        })
+        if (!response.ok || !(await response.json()).success) throw new Error()
+        if (!abort.signal.aborted) {
+          last = { lat: latitude, lng: longitude, time: now }
+          setGpsMessage("Location updated at " + new Date().toLocaleTimeString("en-IN"))
         }
-
-        if (shouldUpdate) {
-          lastLocationRef.current = { lat: latitude, lng: longitude, time: now }
-          try {
-            await fetch("/api/delivery/gps", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                deliveryId: activeJob.id,
-                latitude,
-                longitude
-              })
-            })
-          } catch (err) {
-            console.error("Location upload failed", err)
-          }
-        }
-      },
-      (error) => {
-        console.error("GPS error", error)
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 15000,
-        maximumAge: 10000
+      } catch {
+        if (!abort.signal.aborted) setGpsMessage("Location update failed. Check your connection.")
+      } finally {
+        inFlight = false
       }
-    )
-
+    }, error => {
+      if (!abort.signal.aborted) setGpsMessage(error.code === 1
+        ? "Location access blocked. Enable location for this site to share your ETA."
+        : "Waiting for a better GPS signal.")
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 })
     return () => {
-      if (watchIdRef.current !== null) {
-        navigator.geolocation.clearWatch(watchIdRef.current)
-        watchIdRef.current = null
-      }
+      abort.abort()
+      navigator.geolocation.clearWatch(watch)
     }
-  }, [profile, activeJob])
+  }, [trackingId])
 
-  // Handle registration
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!vehicleNumber.trim()) {
@@ -237,6 +188,19 @@ export function DriverDashboardClient({ initialUser }: DriverDashboardClientProp
   const handleUpdateStatus = async (jobId: string, nextStatus: string) => {
     setActionLoading(nextStatus)
     try {
+      if (nextStatus === "DELIVERED") {
+        const cashCollected = activeJob?.order.paymentMethod === "CASH_ON_DELIVERY"
+        if (cashCollected && !window.confirm("Have you collected the full ₹" + activeJob.order.totalAmount.toLocaleString("en-IN") + " from the customer?")) return
+        const response = await fetch("/api/otp/verify-handover", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ orderId: activeJob?.orderId, otp: handover, cashCollected, type: "DELIVERY" })
+        })
+        if (!response.ok) return toast.error("Invalid or expired handover code.")
+        setHandover("")
+        toast.success("Delivery confirmed")
+        await fetchDeliveriesData()
+        return
+      }
       const res = await updateDeliveryStatus(jobId, nextStatus)
       if (res.success && res.delivery) {
         toast.success(`Order marked as ${nextStatus === "PICKED_UP" ? "Picked Up" : "Delivered"}!`)
@@ -260,7 +224,7 @@ export function DriverDashboardClient({ initialUser }: DriverDashboardClientProp
             <Truck className="w-10 h-10 text-[#F59E0B] mx-auto mb-2 animate-bounce" />
             <CardTitle className="text-xl font-black">Register as Rider</CardTitle>
             <CardDescription className="text-slate-400 text-xs mt-1">
-              Join RentKart's Ahmedabad-Gandhinagar 2-hour delivery fleet.
+              Join RentKart&apos;s Ahmedabad-Gandhinagar 2-hour delivery fleet.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-6">
@@ -364,7 +328,7 @@ export function DriverDashboardClient({ initialUser }: DriverDashboardClientProp
                       <h2 className="text-base font-black text-slate-900 mt-2 uppercase tracking-wide">
                         Order #{activeJob.orderId.slice(-8).toUpperCase()}
                       </h2>
-                      <p className="text-[10px] text-slate-500 font-semibold font-mono tracking-wide mt-0.5">Assigned to GJ Express Delivery</p>
+                      <p className="text-[10px] text-slate-500 font-semibold font-mono tracking-wide mt-0.5">{gpsMessage}</p>
                     </div>
                     <span className="text-sm font-black font-mono text-[#F59E0B] bg-amber-500/5 px-3 py-1.5 border border-[#F59E0B]/25 rounded-2xl">
                       Payout: ₹{activeJob.order.deliveryCharge}
@@ -431,6 +395,10 @@ export function DriverDashboardClient({ initialUser }: DriverDashboardClientProp
                       </Button>
                     </a>
 
+                    {activeJob.status === "PICKED_UP" && (
+                      <Input aria-label="Customer handover code" placeholder="Six-digit handover code" value={handover}
+                        inputMode="numeric" maxLength={6} onChange={event => setHandover(event.target.value)} />
+                    )}
                     {activeJob.status === "ACCEPTED" ? (
                       <Button
                         onClick={() => handleUpdateStatus(activeJob.id, "PICKED_UP")}
@@ -506,11 +474,11 @@ export function DriverDashboardClient({ initialUser }: DriverDashboardClientProp
                           ₹{job.order.deliveryCharge} Payout
                         </span>
                         <span className="text-[9.5px] text-slate-400 font-mono font-bold">
-                          #{job.orderId.slice(-6).toUpperCase()}
+                          #{job.id.slice(-6).toUpperCase()}
                         </span>
                       </div>
                       <div className="mt-2 text-xs font-medium text-slate-700 leading-normal">
-                        <p className="font-bold text-slate-900 flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" /> {job.order.deliveryAddress}</p>
+                        <p className="font-bold text-slate-900 flex items-center gap-1"><MapPin className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" /> Address available after assignment</p>
                       </div>
                     </div>
 

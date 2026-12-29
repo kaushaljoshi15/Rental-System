@@ -1,39 +1,24 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { isDisplayImage } from "@/lib/listing-image"
+import { useEffect } from "react"
 import Link from "next/link"
-import Pusher from "pusher-js"
+import { useRouter } from "next/navigation"
 import { 
-  Package, 
-  User as UserIcon, 
-  MapPin, 
-  Phone, 
-  Clock, 
-  ArrowLeft, 
-  CheckCircle2, 
-  Loader2, 
-  Truck, 
-  AlertCircle,
-  TrendingUp,
-  Building
-} from "lucide-react"
+Package, User as UserIcon, MapPin, Phone, ArrowLeft, CheckCircle2, Loader2, Truck, TrendingUp, Building
+ } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 
 interface TrackOrderClientProps {
   initialOrder: {
     id: string
-    startDate: string
-    endDate: string
+    startDate: Date
+    endDate: Date
     totalAmount: number
     deliveryAddress: string | null
     deliveryCharge: number
     status: string
-    user: {
-      name: true
-      email: true
-      phoneNumber: string
-    }
     lines: Array<{
       id: string
       quantity: number
@@ -52,9 +37,11 @@ interface TrackOrderClientProps {
       driverLng: number | null
       etaMinutes: number | null
       driver: {
+        vehicleNumber: string | null
+        vehicleType: string
         user: {
           name: string
-          phoneNumber: string
+          phoneNumber: string | null
         }
       } | null
     } | null
@@ -62,46 +49,15 @@ interface TrackOrderClientProps {
 }
 
 export function TrackOrderClient({ initialOrder }: TrackOrderClientProps) {
-  const [deliveryStatus, setDeliveryStatus] = useState<string>(
-    initialOrder.delivery?.status || "PENDING_ASSIGNMENT"
-  )
-  const [eta, setEta] = useState<number | null>(
-    initialOrder.delivery?.etaMinutes ?? null
-  )
-  const [driverInfo, setDriverInfo] = useState<any>(
-    initialOrder.delivery?.driver || null
-  )
-
+  const router = useRouter()
+  const deliveryStatus = initialOrder.delivery?.status ?? "PENDING_ASSIGNMENT"
+  const eta = initialOrder.delivery?.etaMinutes ?? null
+  const driverInfo = initialOrder.delivery?.driver
   useEffect(() => {
-    const pusherKey = process.env.NEXT_PUBLIC_PUSHER_KEY || ""
-    if (!pusherKey) {
-      console.warn("Pusher key missing. Real-time updates disabled.")
-      return
-    }
-
-    const pusher = new Pusher(pusherKey, {
-      cluster: process.env.NEXT_PUBLIC_PUSHER_CLUSTER || "ap2"
-    })
-
-    const channel = pusher.subscribe(`order-${initialOrder.id}`)
-
-    channel.bind("status-update", (data: { status: string; driver?: any }) => {
-      setDeliveryStatus(data.status)
-      if (data.driver) {
-        setDriverInfo(data.driver)
-      }
-    })
-
-    channel.bind("location-update", (data: { etaMinutes: number; driverLat: number; driverLng: number }) => {
-      setEta(data.etaMinutes)
-    })
-
-    return () => {
-      channel.unbind_all()
-      channel.unsubscribe()
-      pusher.disconnect()
-    }
-  }, [initialOrder.id])
+    if (["DELIVERED", "CANCELLED"].includes(deliveryStatus)) return
+    const timer = setInterval(() => { if (!document.hidden) router.refresh() }, 15000)
+    return () => clearInterval(timer)
+  }, [deliveryStatus, router])
 
   // Determine stage index based on delivery status
   const getStageIndex = () => {
@@ -268,11 +224,11 @@ export function TrackOrderClient({ initialOrder }: TrackOrderClientProps) {
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0 divide-y divide-slate-100">
-            {initialOrder.lines.map((line: any) => (
+            {initialOrder.lines.map((line) => (
               <div key={line.id} className="p-4.5 flex items-center justify-between gap-3 hover:bg-slate-50/10 transition-colors">
                 <div className="flex gap-3 items-center min-w-0">
                   <div className="w-12 h-12 bg-white border border-slate-200 rounded-lg overflow-hidden shrink-0 flex items-center justify-center shadow-xs">
-                    {line.product.image ? (
+                    {isDisplayImage(line.product.image) ? (
                       <img src={line.product.image} alt={line.product.name} className="w-full h-full object-cover" />
                     ) : (
                       <Building className="w-4 h-4 text-slate-450" />

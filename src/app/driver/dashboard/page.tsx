@@ -11,7 +11,7 @@ export default async function DriverDashboardPage() {
 
   const user = await prisma.user.findUnique({
     where: { email: session.user.email },
-    include: {
+    select: { id: true, name: true, role: true,
       deliveryProfile: true
     }
   })
@@ -22,7 +22,7 @@ export default async function DriverDashboardPage() {
 
   return (
     <div className="min-h-screen bg-slate-50/50 py-10">
-      <DriverDashboardClient initialUser={user as any} />
+      <DriverDashboardClient initialUser={user} />
     </div>
   )
 }

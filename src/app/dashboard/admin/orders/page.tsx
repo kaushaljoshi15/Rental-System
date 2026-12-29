@@ -17,14 +17,15 @@ import { Input } from "@/components/ui/input";
 import Link from "next/link";
 import { DashboardSidebar } from "@/components/dashboard-sidebar";
 
-export default async function AdminOrderCentralPage() {
+export default async function AdminOrderCentralPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const { q } = await searchParams
   // 1. Security Check
   await requireRole(["ADMIN"]);
 
   // 2. Fetch ALL Orders (excluding draft carts)
   const orders = await prisma.rentalOrder.findMany({
     where: { 
-      status: { not: "QUOTATION" } 
+      id: q ? { contains: q, mode: "insensitive" } : undefined, status: { not: "QUOTATION" }
     },
     include: { 
       user: true, // Fetch customer details
@@ -36,8 +37,8 @@ export default async function AdminOrderCentralPage() {
   return (
     <div className="flex min-h-screen bg-slate-50/50">
       <DashboardSidebar role="ADMIN" />
-      <div className="flex-1 ml-64">
-        <div className="p-6 md:p-10">
+      <div className="flex-1 min-w-0 pt-14 lg:pt-0 lg:ml-64">
+        <div className="p-4 md:p-10">
           <div className="max-w-7xl mx-auto space-y-8">
         
         {/* Header */}
@@ -46,13 +47,13 @@ export default async function AdminOrderCentralPage() {
             <h1 className="text-3xl font-bold text-slate-900">Order Central</h1>
             <p className="text-slate-500 mt-1">Manage all rental requests and active orders system-wide.</p>
           </div>
-          <div className="flex items-center gap-2">
+          <form className="flex items-center gap-2">
              <div className="relative w-full md:w-64">
                 <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-slate-400" />
-                <Input placeholder="Search Order ID..." className="pl-9 bg-white" />
+                <Input aria-label="Search order ID" name="q" defaultValue={q} placeholder="Search Order ID..." className="pl-9 bg-white" />
              </div>
              <Button variant="outline"><Filter className="w-4 h-4 mr-2"/> Filter</Button>
-          </div>
+          </form>
         </div>
 
         {/* Stats Overview */}

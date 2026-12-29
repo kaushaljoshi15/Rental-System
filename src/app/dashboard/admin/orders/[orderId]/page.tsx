@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowLeft, Calendar, Mail, MapPin, User, Phone } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { OrderActionPanel } from "./order-actions";
+import { OrderActionPanel, DepositReview } from "./order-actions";
 import { formatAddress } from "@/lib/utils";
 
 interface PageProps {
@@ -20,7 +20,10 @@ export default async function OrderDetailPage({ params }: PageProps) {
   const order = await prisma.rentalOrder.findUnique({
     where: { id: orderId },
     include: {
-      user: true,
+      user: { select: { name: true, email: true, phoneNumber: true } },
+      delivery: { select: { id: true } },
+      payments: { where: { status: "SUCCESS" }, select: { id: true }, take: 1 },
+      invoice: { select: { status: true } },
       lines: { include: { product: true } }
     }
   });
@@ -28,7 +31,7 @@ export default async function OrderDetailPage({ params }: PageProps) {
   if (!order) notFound();
 
   return (
-    <div className="min-h-screen bg-slate-50/50 p-6 md:p-10">
+    <div className="min-h-screen bg-slate-50/50 p-4 md:p-10">
       <div className="max-w-5xl mx-auto space-y-8">
         
         {/* Header */}
@@ -92,7 +95,12 @@ export default async function OrderDetailPage({ params }: PageProps) {
             </Card>
 
             {/* ACTION PANEL (Interactive) */}
-            <OrderActionPanel orderId={order.id} status={order.status} />
+            {["RETURNED", "COMPLETED"].includes(order.status) && order.securityDeposit > 0 && order.payments.length > 0 && (
+              <DepositReview orderId={order.id} totalDeposit={order.securityDeposit} customerName={order.user.name}
+                outfitName={order.lines.map(l => l.product.name).join(", ")} />
+            )}
+            <OrderActionPanel orderId={order.id} status={order.status} hasDelivery={!!order.delivery}
+              cashDue={order.paymentMethod === "CASH_ON_DELIVERY" && order.invoice?.status === "UNPAID" ? order.totalAmount : 0} />
           </div>
 
           {/* RIGHT: Customer & Logistics */}
@@ -120,11 +128,11 @@ export default async function OrderDetailPage({ params }: PageProps) {
                     )}
                   </div>
                 </div>
-                {order.user.address && (
+                {order.deliveryAddress && (
                     <div className="pt-3 border-t border-slate-100">
                         <div className="flex items-start gap-2 text-sm text-slate-600">
                             <MapPin className="h-4 w-4 mt-0.5 shrink-0" />
-                            {formatAddress(order.user.address)}
+                            {formatAddress(order.deliveryAddress)}
                         </div>
                     </div>
                 )}
