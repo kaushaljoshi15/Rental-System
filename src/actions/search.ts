@@ -1,8 +1,12 @@
 'use server'
 
+import { rentalDates } from "@/lib/pricing"
 import { prisma, prismaRetry } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { unstable_cache } from "next/cache"
+import { searchCatalog } from "@/lib/catalog-search"
+import { displayCatalog } from "@/lib/display-catalog"
+import { listingPhotos } from "@/lib/merchandising"
 import { openai } from "@/lib/openai"
 
 const fetchProductsCached = unstable_cache(
@@ -21,6 +25,7 @@ const fetchProductsCached = unstable_cache(
           }
         },
         reviews: {
+          where: { isVerified: true },
           select: {
             rating: true
           }
@@ -47,54 +52,12 @@ interface SearchFilters {
   rating?: number
 }
 
-/**
- * Normalizes a date to UTC midnight.
- */
-function normalizeDate(date: Date): Date {
-  const d = new Date(date)
-  d.setUTCHours(0, 0, 0, 0)
-  return d
+// Called only when someone uses search. No keystrokes, photos or recordings are sent.
+export async function searchOptions() {
+  return (await displayCatalog()).filter(p => p.totalStock > 0 && p.priceDaily > 0)
+    .map(({ id, name, category, priceDaily, image, gallery }) =>
+      ({ id, name, category, priceDaily, photos: listingPhotos({ image, gallery }).slice(0, 4) }))
 }
-
-/**
- * Generates dates between start and end (inclusive).
- */
-function getDatesInRange(start: Date, end: Date): Date[] {
-  const dates: Date[] = []
-  const current = normalizeDate(start)
-  const last = normalizeDate(end)
-
-  while (current <= last) {
-    dates.push(new Date(current))
-    current.setUTCDate(current.getUTCDate() + 1)
-  }
-  return dates
-}
-
-const SYNONYMS: Record<string, string[]> = {
-  "cloth": ["fashion", "wear", "suit", "dress", "clothing", "saree", "shirt", "garment"],
-  "clothes": ["fashion", "wear", "suit", "dress", "clothing", "saree", "shirt", "garment"],
-  "clothing": ["fashion", "wear", "suit", "dress", "saree", "shirt", "garment"],
-  "camera": ["dslr", "mirrorless", "lens", "shoot", "video", "photo", "photography", "drone"],
-  "video": ["camera", "dslr", "mirrorless", "lens", "shoot", "drone", "gimbal"],
-  "audio": ["speaker", "sound", "music", "mic", "microphone", "mixer", "pa-system"],
-  "sound": ["audio", "speaker", "music", "mic", "microphone", "mixer", "pa-system"],
-  "music": ["audio", "speaker", "sound", "mic", "microphone", "mixer", "pa-system"],
-  "speaker": ["audio", "sound", "music", "pa-system"],
-  "microphone": ["audio", "sound", "music", "mic"],
-  "mic": ["audio", "sound", "music", "microphone"],
-  "furniture": ["chair", "desk", "table", "sofa", "bean-bag", "office"],
-  "chair": ["furniture", "sofa", "office"],
-  "table": ["furniture", "desk"],
-  "desk": ["furniture", "table", "standing-desk"],
-  "tent": ["camping", "canopy", "outdoor", "sleeping-bag", "grill"],
-  "camping": ["tent", "canopy", "outdoor", "sleeping-bag", "grill"],
-  "gaming": ["console", "ps5", "xbox", "vr", "monitor", "laptop"],
-  "laptop": ["gaming", "computer", "tablet", "monitor"],
-  "hall": ["event-infrastructure", "event infrastructure", "banquet halls", "banquet hall", "halls", "infrastructure", "venue", "space"],
-  "halls": ["event-infrastructure", "event infrastructure", "banquet halls", "banquet hall", "hall", "infrastructure", "venue", "space"],
-  "banquet": ["event-infrastructure", "event infrastructure", "banquet halls", "banquet hall", "hall", "halls", "venue", "space"]
-};
 
 /**
  * Performs fuzzy searching and multi-attribute filtering on halls (products)
@@ -119,22 +82,20 @@ export async function searchHalls(filters: SearchFilters) {
     let unavailableProductIds: string[] = []
     
     if (startDate && endDate) {
-      const datesToCheck = getDatesInRange(startDate, endDate)
-      
-      const blockedRecords = await prisma.hallAvailability.findMany({
-        where: {
-          bookingDate: {
-            in: datesToCheck
-          },
-          status: "BLOCKED"
-        },
-        select: {
-          productId: true
-        }
+      const blocks = await prisma.hallAvailability.findMany({
+        where: { bookingDate: { in: rentalDates(startDate, endDate) } },
+        select: { productId: true, bookingDate: true, timeSlot: true, product: { select: { totalStock: true } } }
       })
-
-      // Extract unique product IDs
-      unavailableProductIds = Array.from(new Set(blockedRecords.map((r) => r.productId)))
+      const used = new Map<string, number>()
+      const unavailable = new Set<string>()
+      for (const block of blocks) {
+        const key = block.productId + block.bookingDate.toISOString()
+        const count = (used.get(key) || 0) + 1
+        used.set(key, count)
+        if (!block.timeSlot.startsWith("UNIT-") || count >= block.product.totalStock)
+          unavailable.add(block.productId)
+      }
+      unavailableProductIds = [...unavailable]
     }
 
     // 2. Build Prisma dynamic query filter
@@ -147,95 +108,7 @@ export async function searchHalls(filters: SearchFilters) {
       ]
     }
 
-    // Filter out unavailable halls and/or match search query
-    if (unavailableProductIds.length > 0 || query) {
-      const idFilter: Prisma.StringFilter = {}
-      if (unavailableProductIds.length > 0) {
-        idFilter.notIn = unavailableProductIds
-      }
-      if (query) {
-        // Define helper to execute query raw search with joined categories & unnested amenities
-        const executeSearchQuery = async (searchTerm: string): Promise<{ id: string }[]> => {
-          try {
-            return await prismaRetry(() => prisma.$queryRaw<{ id: string }[]>`
-              SELECT DISTINCT p.id FROM "Product" p
-              LEFT JOIN "Category" c ON p."categoryId" = c.id
-              WHERE similarity(p.name, ${searchTerm}) > 0.12
-                 OR similarity(p.description, ${searchTerm}) > 0.12
-                 OR similarity(c.name, ${searchTerm}) > 0.12
-                 OR similarity(c.slug, ${searchTerm}) > 0.12
-                 OR p.name ILIKE ${`%${searchTerm}%`}
-                 OR p.description ILIKE ${`%${searchTerm}%`}
-                 OR c.name ILIKE ${`%${searchTerm}%`}
-                 OR c.slug ILIKE ${`%${searchTerm}%`}
-                 OR p.city ILIKE ${`%${searchTerm}%`}
-                 OR p.address ILIKE ${`%${searchTerm}%`}
-                 OR EXISTS (
-                   SELECT 1 FROM unnest(p.amenities) a 
-                   WHERE a ILIKE ${`%${searchTerm}%`}
-                      OR similarity(a, ${searchTerm}) > 0.12
-                 )
-            `)
-          } catch (e) {
-            // Fallback to standard ILIKE search if pg_trgm is not enabled
-            return await prismaRetry(() => prisma.$queryRaw<{ id: string }[]>`
-              SELECT DISTINCT p.id FROM "Product" p
-              LEFT JOIN "Category" c ON p."categoryId" = c.id
-              WHERE p.name ILIKE ${`%${searchTerm}%`}
-                 OR p.description ILIKE ${`%${searchTerm}%`}
-                 OR c.name ILIKE ${`%${searchTerm}%`}
-                 OR c.slug ILIKE ${`%${searchTerm}%`}
-                 OR p.city ILIKE ${`%${searchTerm}%`}
-                 OR p.address ILIKE ${`%${searchTerm}%`}
-                 OR EXISTS (
-                   SELECT 1 FROM unnest(p.amenities) a 
-                   WHERE a ILIKE ${`%${searchTerm}%`}
-                 )
-            `)
-          }
-        }
-
-        // Expand search term using the synonyms dictionary
-        const searchTerms = [query.trim().toLowerCase()];
-        const matchingSynonyms = SYNONYMS[query.trim().toLowerCase()];
-        if (matchingSynonyms) {
-          searchTerms.push(...matchingSynonyms);
-        }
-
-        // Fetch matching products for all query terms (including synonyms) in parallel
-        const queryResults = await Promise.all(searchTerms.map(term => executeSearchQuery(term)));
-        
-        // Deduplicate IDs
-        const seenIds = new Set<string>();
-        for (const res of queryResults) {
-          for (const item of res) {
-            seenIds.add(item.id);
-          }
-        }
-
-        // Multi-word fallback: if no results and search phrase contains spaces, split and search parts
-        if (seenIds.size === 0 && query.trim().includes(" ")) {
-          const splitTerms = query.split(/\s+/).filter(t => t.toLowerCase() !== "and" && t.toLowerCase() !== "the" && t.toLowerCase() !== "for" && t.length > 2);
-          if (splitTerms.length > 0) {
-            const splitResults = await Promise.all(splitTerms.map(term => executeSearchQuery(term)));
-            for (const res of splitResults) {
-              for (const item of res) {
-                seenIds.add(item.id);
-              }
-            }
-          }
-        }
-
-        const trigramProductIds = Array.from(seenIds);
-
-        if (trigramProductIds.length === 0) {
-          // If search query is provided but returns zero matches, return early with empty array
-          return { success: true, data: [] }
-        }
-        idFilter.in = trigramProductIds
-      }
-      whereConditions.id = idFilter
-    }
+    if (unavailableProductIds.length) whereConditions.id = { notIn: unavailableProductIds }
 
     // Vendor Filter
     if (vendorId) {
@@ -288,7 +161,8 @@ export async function searchHalls(filters: SearchFilters) {
     )
 
     // 5. Map average rating fields
-    let mappedHalls = halls.map(hall => {
+    const ranked = query ? searchCatalog(halls, query, sort === "price_asc" || sort === "price_desc") : halls
+    let mappedHalls = ranked.map(hall => {
       const totalReviews = hall.reviews.length
       const avgRating = totalReviews > 0
         ? hall.reviews.reduce((acc, r) => acc + r.rating, 0) / totalReviews
@@ -313,15 +187,15 @@ export async function searchHalls(filters: SearchFilters) {
 
     return { success: true, data: mappedHalls }
 
-  } catch (error) {
-    console.error("Hall Search Failed:", error instanceof Error ? error.message : error)
-    return { success: false, message: (error instanceof Error ? error.message : "") || "Failed to search halls." }
+  } catch {
+    console.error("Hall Search Failed:")
+    return { success: false, message: "Failed to search listings." }
   }
 }
 
 /**
  * AI-powered semantic search using OpenAI text embeddings and pgvector cosine similarity.
- * Automatically falls back to high-performance fuzzy trigram search if keys or tables are missing.
+ * Falls back to local catalog matching if the service or its index is unavailable.
  */
 export async function searchHallsSemantic(query: string) {
   if (!query || query.trim() === "") {
@@ -329,8 +203,7 @@ export async function searchHallsSemantic(query: string) {
   }
 
   // 1. Fallback if OpenAI client is not initialized
-  if (!openai) {
-    console.log("⚠️ OpenAI key missing, falling back to standard text-fuzzy search.");
+  if (process.env.ENABLE_EXTERNAL_SEARCH !== "true" || !openai) {
     return await searchHalls({ query });
   }
 
@@ -344,7 +217,7 @@ export async function searchHallsSemantic(query: string) {
 
     // 3. Query PostgreSQL using pgvector cosine distance similarity (<=>)
     try {
-      const dbQueryRes = await prisma.$queryRaw<any[]>`
+      const dbQueryRes = await prisma.$queryRaw<{ id: string }[]>`
         SELECT id FROM "Product"
         WHERE "isRentable" = true AND "isApproved" = true
         ORDER BY embedding <=> ${embedding}::vector
@@ -360,7 +233,8 @@ export async function searchHallsSemantic(query: string) {
       // Fetch full product objects matching those IDs
       const halls = await prisma.product.findMany({
         where: {
-          id: { in: matchIds }
+          id: { in: matchIds }, isApproved: true, isRentable: true,
+          OR: [{ vendorId: null }, { vendor: { isVerifiedVendor: true } }]
         },
         include: {
           category: true,
@@ -372,6 +246,7 @@ export async function searchHallsSemantic(query: string) {
             }
           },
           reviews: {
+            where: { isVerified: true },
             select: {
               rating: true
             }
@@ -396,12 +271,12 @@ export async function searchHallsSemantic(query: string) {
       const sortedHalls = mappedHalls.sort((a, b) => matchIds.indexOf(a.id) - matchIds.indexOf(b.id));
 
       return { success: true, data: sortedHalls };
-    } catch (dbError) {
-      console.warn("⚠️ pgvector query failed (embedding column likely missing). Falling back to fuzzy search. Error:", dbError);
+    } catch {
+      console.warn("Semantic search unavailable. Using catalog matching.")
       return await searchHalls({ query });
     }
-  } catch (error) {
-    console.error("Semantic search failed, falling back to standard text-fuzzy search. Error:", error);
+  } catch {
+    console.error("Semantic search failed, falling back to standard text-fuzzy search. Error:")
     return await searchHalls({ query });
   }
 }
