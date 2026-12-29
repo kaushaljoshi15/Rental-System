@@ -1,5 +1,6 @@
 "use client"
 
+import { submitContact } from "@/actions/contact"
 import Link from "next/link"
 import React, { useState } from "react"
 import { Mail, Clock, Send, ArrowLeft, CheckCircle2 } from "lucide-react"
@@ -11,15 +12,21 @@ export default function ContactForm() {
   const [submitted, setSubmitted] = useState(false)
   const [loading, setLoading] = useState(false)
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [error, setError] = useState("")
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!form.name || !form.email || !form.message) return
+    setError("")
     setLoading(true)
-    setTimeout(() => {
-      setLoading(false)
+    try {
+      const result = await submitContact(form)
+      if (!result.success) return setError(result.error || "Please try again.")
       setSubmitted(true)
       setForm({ name: "", email: "", subject: "", message: "" })
-    }, 1000)
+    } catch {
+      setError("Unable to connect. Your message is still here.")
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -93,7 +100,7 @@ export default function ContactForm() {
                   </div>
                   <h3 className="text-xl font-bold text-foreground">Message Received!</h3>
                   <p className="text-sm text-muted-foreground max-w-md mx-auto leading-relaxed font-semibold">
-                    Thank you for contacting RentKart Support. We have logged ticket number **#RK-{Math.floor(Math.random() * 90000) + 10000}** and sent a confirmation link to your email. Our team will get back to you shortly.
+                    Your message is in our support inbox. We will reply to the email you provided.
                   </p>
                   <Button onClick={() => setSubmitted(false)} variant="beast" className="font-extrabold text-xs uppercase tracking-wider px-6 py-4 rounded-xl">
                     Submit Another Query
@@ -101,6 +108,7 @@ export default function ContactForm() {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="space-y-6">
+                  {error && <p role="alert" className="text-red-700">{error}</p>}
                   <div>
                     <h3 className="text-lg font-bold text-foreground">Send Us a Secure Message</h3>
                     <p className="text-xs text-muted-foreground mt-0.5">We review and assign every ticket to regional support experts.</p>

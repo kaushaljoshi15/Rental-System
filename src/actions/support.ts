@@ -21,11 +21,7 @@ export async function askSupportBot(message: string): Promise<BotResponse> {
   const session = await auth()
   const userEmail = session?.user?.email
 
-  let user: any = null
-  let orders: any[] = []
-
-  if (userEmail) {
-    user = await prisma.user.findUnique({
+  const user = userEmail ? await prisma.user.findUnique({
       where: { email: userEmail },
       include: {
         orders: {
@@ -34,11 +30,8 @@ export async function askSupportBot(message: string): Promise<BotResponse> {
           orderBy: { createdAt: "desc" }
         }
       }
-    })
-    if (user) {
-      orders = user.orders
-    }
-  }
+    }) : null
+  const orders = user?.orders ?? []
 
   // 2. Clean punctuation, lowercase, and resolve matching helpers
   const cleanQuery = query.replace(/[^\w\s#]/g, "").trim()
@@ -172,13 +165,11 @@ export async function askSupportBot(message: string): Promise<BotResponse> {
       suggestedPrompts = ["How to rent a asset?", "Help with your issues", "Help Topics"]
     } else {
       let filteredOrders = [...orders]
-      let filterType = "all"
       let filterMessage = ""
 
       // Filter 1: Latest / Recent / Last / Newest
       if (hasKeyword(["latest", "recent", "newest", "last"])) {
         filteredOrders = filteredOrders.slice(0, 1)
-        filterType = "latest"
         filterMessage = randomSelect([
           "Here is your latest rental order on RentKart:",
           "I found your most recent booking details:",
@@ -216,7 +207,7 @@ export async function askSupportBot(message: string): Promise<BotResponse> {
       else {
         const queryWords = cleanQuery.split(/\s+/)
         const matchingProductOrders = filteredOrders.filter(o => 
-          o.lines.some((l: any) => 
+          o.lines.some((l) =>
             queryWords.some(qw => qw.length > 2 && l.product.name.toLowerCase().includes(qw))
           )
         )
@@ -245,7 +236,7 @@ export async function askSupportBot(message: string): Promise<BotResponse> {
           const ref = order.id.slice(-8).toUpperCase()
           const start = new Date(order.startDate).toLocaleDateString()
           const end = new Date(order.endDate).toLocaleDateString()
-          const items = order.lines.map((l: any) => `${l.quantity}x ${l.product.name}`).join(", ")
+          const items = order.lines.map((l) => `${l.quantity}x ${l.product.name}`).join(", ")
           
           const statusMap: Record<string, string> = {
             PENDING: "⏳ Awaiting Approval",

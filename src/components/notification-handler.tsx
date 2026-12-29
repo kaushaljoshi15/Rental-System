@@ -1,25 +1,17 @@
 'use client'
 
+import { useSession } from "next-auth/react"
 import { useEffect, useRef } from "react"
 import { getUserNotifications } from "@/actions/notifications"
 import { toast } from "sonner"
 
 export function NotificationHandler() {
+  const { status } = useSession()
   const notifiedIdsRef = useRef<Set<string>>(new Set())
   const hasInitializedRef = useRef<boolean>(false)
 
   useEffect(() => {
-    // 1. Request Browser Web Notifications Permission
-    if (typeof window !== "undefined" && "Notification" in window) {
-      if (Notification.permission === "default") {
-        Notification.requestPermission().then((permission) => {
-          if (permission === "granted") {
-            console.log("Web notification permission granted.")
-          }
-        })
-      }
-    }
-
+    if (status !== "authenticated") return
     // 2. Poll notifications function
     const checkNotifications = async () => {
       try {
@@ -29,7 +21,7 @@ export function NotificationHandler() {
 
           // If this is the first fetch of the session, just seed the known IDs to prevent spamming old alerts
           if (!hasInitializedRef.current) {
-            currentNotifications.forEach((n: any) => {
+            currentNotifications.forEach((n) => {
               notifiedIdsRef.current.add(n.id)
             })
             hasInitializedRef.current = true
@@ -47,9 +39,9 @@ export function NotificationHandler() {
                 // Trigger Native Browser/OS notification (phone/computer)
                 if ("Notification" in window && Notification.permission === "granted") {
                   try {
-                    new Notification(notification.title, {
-                      body: notification.message,
-                      icon: "https://placehold.co/100x100/f59e0b/0f172a?text=RentKart"
+                    new Notification("RentKart", {
+                      body: "Open RentKart to view the update.",
+                      icon: "/icon.svg"
                     })
                   } catch (e) {
                     console.error("Failed to show native browser notification:", e)
@@ -79,11 +71,11 @@ export function NotificationHandler() {
     // Initial check
     checkNotifications()
 
-    // Poll every 7 seconds for new updates
-    const interval = setInterval(checkNotifications, 7000)
+    // Poll every 30 seconds for new updates
+    const interval = setInterval(checkNotifications, 30000)
 
     return () => clearInterval(interval)
-  }, [])
+  }, [status])
 
   return null // This component runs purely as a background state listener
 }

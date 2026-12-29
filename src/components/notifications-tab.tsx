@@ -1,15 +1,10 @@
 'use client'
 
+import { useHydrated } from "@/lib/use-hydrated"
 import { useState, useEffect } from "react"
 import { 
-  Bell, 
-  CreditCard, 
-  ShieldCheck, 
-  Tag, 
-  CheckCheck, 
-  Sparkles,
-  Gift
-} from "lucide-react"
+Bell, CreditCard, ShieldCheck, CheckCheck, Sparkles, Gift
+ } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { 
@@ -33,11 +28,7 @@ interface NotificationsTabProps {
 
 export function NotificationsTab({ initialNotifications }: NotificationsTabProps) {
   const [notifications, setNotifications] = useState<DBNotification[]>(initialNotifications)
-  const [isMounted, setIsMounted] = useState(false)
-
-  useEffect(() => {
-    setIsMounted(true)
-  }, [])
+  const isMounted = useHydrated()
 
   // Automatically mark all notifications as read when the tab is opened
   useEffect(() => {
@@ -56,10 +47,11 @@ export function NotificationsTab({ initialNotifications }: NotificationsTabProps
   }, [])
 
   // Function to format time ago
+  const [now] = useState(() => Date.now())
   const formatTimeAgo = (dateInput: Date | string) => {
     if (!isMounted) return ""
     const date = new Date(dateInput)
-    const diffMs = Date.now() - date.getTime()
+    const diffMs = now - date.getTime()
     const diffMins = Math.floor(diffMs / (1000 * 60))
     const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
     const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))

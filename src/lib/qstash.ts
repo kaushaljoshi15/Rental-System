@@ -1,6 +1,6 @@
 import { Client } from '@upstash/qstash'
 
-const qstashToken = process.env.QSTASH_TOKEN;
+const qstashToken = process.env.QSTASH_TOKEN?.trim();
 
 if (!qstashToken) {
   console.warn("⚠️ Upstash QStash environment variable QSTASH_TOKEN is missing. Background scheduling will be bypassed.");

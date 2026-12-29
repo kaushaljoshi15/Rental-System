@@ -17,41 +17,19 @@ async function getSessionUser() {
 // Helper to safely seed default notifications if empty (protects against concurrent race conditions)
 export async function seedDefaultNotificationsIfEmpty(userId: string) {
   try {
+    if ((await auth())?.user?.id !== userId) return
     const count = await prisma.notification.count({
       where: { userId }
     })
     
     if (count > 0) return
 
-    const defaultNotifications = [
-      {
-        userId: userId,
-        title: "Platform Safety Compliance Rules",
-        message: "Please ensure your account verification, including mobile and billing address details, are finalized before scheduling banquets or heavy electronics checkout.",
-        type: "COMPLIANCE",
-        createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000) // 1 Day Ago
-      },
-      {
-        userId: userId,
-        title: "Deposit Acknowledged",
-        message: "Your payment simulation was processed successfully. Funds have been loaded directly into your RentKart digital wallet ledger.",
-        type: "TRANSACTION",
-        createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000) // 2 Hours Ago
-      },
-      {
-        userId: userId,
-        title: "Welcome to RentKart Central",
-        message: "We are extremely excited to have you on-board. Explore heavy event rigs, designer ethnic sherwanis, or professional camera setups with 24-hour verification turnaround.",
-        type: "SYSTEM",
-        createdAt: new Date() // Just Now
-      }
-    ]
-
-    await prisma.notification.createMany({
-      data: defaultNotifications
-    })
-  } catch (error) {
-    console.error("Conflict or error seeding default notifications:", error)
+    await prisma.notification.create({ data: {
+      userId, title: "Welcome to RentKart", type: "SYSTEM",
+      message: "Add a delivery address before checkout. Your booking updates will appear here."
+    } })
+  } catch {
+    console.error("Conflict or error seeding default notifications:")
   }
 }
 
@@ -72,8 +50,8 @@ export async function getUserNotifications() {
     })
 
     return { success: true, notifications }
-  } catch (error) {
-    console.error("Failed to load notifications:", error)
+  } catch {
+    console.error("Failed to load notifications:")
     return { success: false, message: "Server error", notifications: [] }
   }
 }
@@ -91,8 +69,8 @@ export async function markAllNotificationsAsRead() {
 
     revalidatePath("/")
     return { success: true }
-  } catch (error) {
-    console.error("Failed to mark all as read:", error)
+  } catch {
+    console.error("Failed to mark all as read:")
     return { success: false, message: "Server error" }
   }
 }
@@ -110,54 +88,8 @@ export async function markNotificationAsRead(id: string) {
 
     revalidatePath("/")
     return { success: true }
-  } catch (error) {
-    console.error("Failed to mark notification as read:", error)
-    return { success: false, message: "Server error" }
-  }
-}
-
-// Simulate offer arrival: create new active Coupon + send user Notification
-export async function simulateNewOfferNotification() {
-  try {
-    const user = await getSessionUser()
-    if (!user) return { success: false, message: "Unauthorized" }
-
-    const num = Math.floor(10 + Math.random() * 90)
-    const code = `DEAL${num}`
-    const isPercentage = Math.random() > 0.5
-    const val = isPercentage ? 20 : 500
-    const type = isPercentage ? "PERCENTAGE" : "FIXED"
-
-    // 1. Create Coupon in database
-    await prisma.coupon.create({
-      data: {
-        code,
-        discountType: type,
-        discountValue: val,
-        isActive: true,
-        userId: user.id
-      }
-    })
-
-    // 2. Create Notification for the user in database
-    const text = isPercentage
-      ? `Get ${val}% Off your total checkout amount with the promo code ${code}!`
-      : `Save flat ₹${val} discount instantly on checkout orders above ₹2000 using code ${code}.`
-
-    const notification = await prisma.notification.create({
-      data: {
-        userId: user.id,
-        title: "New Exclusive Offer Unlocked!",
-        message: `Special deal alert just for you. ${text}`,
-        type: "OFFER",
-        isRead: false
-      }
-    })
-
-    revalidatePath("/")
-    return { success: true, message: `Created coupon ${code} and triggered alert!`, notification }
-  } catch (error) {
-    console.error("Failed to simulate offer arrival:", error)
+  } catch {
+    console.error("Failed to mark notification as read:")
     return { success: false, message: "Server error" }
   }
 }

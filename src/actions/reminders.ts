@@ -1,5 +1,6 @@
 'use server'
 
+import { actor } from "@/lib/access"
 import { prisma } from "@/lib/prisma"
 
 export interface ProcessRemindersResult {
@@ -12,11 +13,12 @@ export interface ProcessRemindersResult {
 }
 
 /**
- * Scans active rental orders and sends friendly, Gujarati-tailored WhatsApp return reminders.
+ * Scans active rental orders and sends in-app return reminders.
  * Applies fair daily extension billing (same daily rate, no penalty multiplier) according to Rule #3.
  */
 export async function processClothingReturnReminders(): Promise<ProcessRemindersResult> {
   try {
+    if (!await actor("ADMIN")) throw new Error("Unauthorized")
     const now = new Date()
 
     // 1. Find all active confirmed orders
@@ -43,7 +45,14 @@ export async function processClothingReturnReminders(): Promise<ProcessReminders
       const returnDate = new Date(order.endDate)
       const diffInHours = (now.getTime() - returnDate.getTime()) / (1000 * 60 * 60)
       const customerName = order.user.name || "Customer"
-      const customerPhone = order.user.phoneNumber || ""
+      const notify = async (stage: string, message: string) => {
+        const id = "return-" + order.id + "-" + stage
+        const sent = await prisma.notification.createMany({
+          data: [{ id, userId: order.userId, title: "Rental return", message, type: "SYSTEM" }],
+          skipDuplicates: true
+        })
+        return sent.count
+      }
 
       // Calculate base daily rate across items in order
       const dailyRate = order.lines.reduce((sum, line) => sum + (line.product.priceDaily * line.quantity), 0) || order.totalAmount
@@ -54,8 +63,7 @@ export async function processClothingReturnReminders(): Promise<ProcessReminders
           `Your RentKart outfit return is scheduled for today. Our pickup partner will visit your location shortly.\n` +
           `Please keep all pieces (dupatta, choli, brooch, belt) safely inside the garment bag. Thanks! 🙏`
         
-        console.log(`[WhatsApp Reminder - Morning] To ${customerPhone}:\n${msg}`)
-        morningRemindersSent++
+        morningRemindersSent += await notify("morningRemindersSent", msg)
       } 
       else if (diffInHours > 4 && diffInHours <= 24) {
         // +4 hours overdue
@@ -63,8 +71,7 @@ export async function processClothingReturnReminders(): Promise<ProcessReminders
           `No worries — please let us know a convenient time and we'll reschedule pickup.\n` +
           `A simple extension rate of ₹${dailyRate}/day will apply starting tomorrow if extended. 🙏`
         
-        console.log(`[WhatsApp Reminder - +4h Overdue] To ${customerPhone}:\n${msg}`)
-        overdue4hSent++
+        overdue4hSent += await notify("overdue4hSent", msg)
       } 
       else if (diffInHours > 24 && diffInHours <= 72) {
         // +24 hours overdue (1-3 days)
@@ -72,15 +79,13 @@ export async function processClothingReturnReminders(): Promise<ProcessReminders
         const extensionAmount = dailyRate * overdueDaysCount
 
         const msg = `Hi ${customerName}, your RentKart rental is ${overdueDaysCount} day(s) overdue.\n\n` +
-          `Standard extension charge of ₹${extensionAmount} (₹${dailyRate}/day) has been added to your account.\n` +
-          `Please arrange return pickup today or call us at 079-4000-RENT. 🙏`
+          `Estimated extension charge of ₹${extensionAmount} (₹${dailyRate}/day) has been added to your account.\n` +
+          `Please arrange return pickup today or contact support. 🙏`
         
-        console.log(`[WhatsApp Reminder - +24h Overdue] To ${customerPhone}:\n${msg}`)
-        overdue24hSent++
+        overdue24hSent += await notify("overdue24hSent", msg)
       } 
       else if (diffInHours > 72) {
         // +3 days overdue -> Flag for staff phone call escalation
-        console.log(`[Staff Call Escalation] Order #${order.id} for ${customerName} (${customerPhone}) is 3+ days overdue. Flagged for polite phone call.`)
         overdue3dFlagged++
       }
     }
@@ -93,15 +98,15 @@ export async function processClothingReturnReminders(): Promise<ProcessReminders
       overdue3dFlagged,
       message: `Processed reminders: ${morningRemindersSent} morning, ${overdue4hSent} 4h overdue, ${overdue24hSent} 24h overdue, ${overdue3dFlagged} call escalations.`
     }
-  } catch (error) {
-    console.error("Error processing clothing return reminders:", error)
+  } catch {
+    console.error("Error processing clothing return reminders:")
     return {
       success: false,
       morningRemindersSent: 0,
       overdue4hSent: 0,
       overdue24hSent: 0,
       overdue3dFlagged: 0,
-      message: error instanceof Error ? error.message : "Failed to process return reminders."
+      message: "Failed to process return reminders."
     }
   }
 }

@@ -1,9 +1,31 @@
 // src/lib/mail.ts
+import nodemailer from "nodemailer"
 import { Resend } from 'resend';
 import { qstash } from './qstash';
 
 // Initialize Resend with your API Key
-const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
+const resend = process.env.RESEND_API_KEY?.trim() ? new Resend(process.env.RESEND_API_KEY) : null;
+
+const sender = process.env.RESEND_FROM_EMAIL?.trim() || process.env.RESEND_FROM?.trim()
+const escapeText = (value: string) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+
+async function deliver(message: { to: string, subject: string, html: string }) {
+  if (resend && sender) {
+    const sent = await resend.emails.send({ ...message, from: sender })
+    return Boolean(sent.data?.id && !sent.error)
+  }
+  const host = process.env.SMTP_HOST?.trim()
+  const user = process.env.SMTP_USER?.trim()
+  const pass = process.env.SMTP_PASS
+  if (!host || !user || !pass?.trim()) return false
+  const port = Number(process.env.SMTP_PORT || 587)
+  const transport = nodemailer.createTransport({
+    host, port, secure: port === 465, requireTLS: port !== 465,
+    auth: { user, pass }, connectionTimeout: 10000, socketTimeout: 15000
+  })
+  const result = await transport.sendMail({ ...message, from: process.env.SMTP_FROM?.trim() || user })
+  return result.accepted.length > 0
+}
 
 // Helper to get base URL
 const getBaseUrl = () => process.env.NEXTAUTH_URL || 'http://localhost:3000';
@@ -12,25 +34,18 @@ const getBaseUrl = () => process.env.NEXTAUTH_URL || 'http://localhost:3000';
 // 1. EMAIL VERIFICATION (For Registration)
 // ==========================================
 export async function sendVerificationEmailReal(
-  email: string, 
-  token: string, 
-  name: string, 
+  email: string,
+  token: string,
+  name: string,
   role: string = 'CUSTOMER'
 ) {
-  const confirmLink = `${getBaseUrl()}/verify-email?token=${token}`;
-  
+  const confirmLink = `${getBaseUrl()}/verify-email?token=${encodeURIComponent(token)}`;
+
   // Role text logic
   const roleText = role === 'VENDOR' ? 'Vendor' : role === 'ADMIN' ? 'Administrator' : 'Customer';
 
-  if (!resend) {
-    console.log('⚠️ Resend API key missing. Logged to console instead.');
-    console.log(`🔗 VERIFY LINK: ${confirmLink}`);
-    return false;
-  }
-
   try {
-    const { error } = await resend.emails.send({
-      from: 'Rental System <onboarding@resend.dev>',
+    return await deliver({
       to: email,
       subject: `Verify your ${roleText} account`,
       html: `
@@ -38,7 +53,7 @@ export async function sendVerificationEmailReal(
         <html>
         <body style="font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
           <div style="background-color: #0f172a; padding: 30px; text-align: center; border-radius: 8px 8px 0 0;">
-            <h1 style="color: white; margin: 0; font-size: 24px;">Welcome, ${name}!</h1>
+            <h1 style="color: white; margin: 0; font-size: 24px;">Welcome, ${escapeText(name)}!</h1>
           </div>
           <div style="background: #ffffff; padding: 30px; border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 8px 8px;">
             <p>Thanks for joining as a <strong>${roleText}</strong>. Please verify your email to get started.</p>
@@ -52,13 +67,8 @@ export async function sendVerificationEmailReal(
       `
     });
 
-    if (error) {
-      console.error("❌ Resend Error:", error);
-      return false;
-    }
-    return true;
-  } catch (e) {
-    console.error("❌ Email failed:", e);
+  } catch {
+    console.error("❌ Email failed:")
     return false;
   }
 }
@@ -67,19 +77,11 @@ export async function sendVerificationEmailReal(
 // 2. PASSWORD RESET (For Forgot Password)
 // ==========================================
 export async function sendPasswordResetEmailReal(email: string, token: string) {
-  const resetLink = `${getBaseUrl()}/reset-password?token=${token}`;
+  const resetLink = `${getBaseUrl()}/reset-password?token=${encodeURIComponent(token)}`;
 
-  // HACKATHON BACKUP: Always log the link locally so you can test without real emails
-  console.log("----------------------------------------------------------");
-  console.log(`🔐 RESET LINK FOR ${email}:`);
-  console.log(resetLink);
-  console.log("----------------------------------------------------------");
-
-  if (!resend) return false;
 
   try {
-    const { error } = await resend.emails.send({
-      from: 'Rental System <onboarding@resend.dev>',
+    return await deliver({
       to: email,
       subject: 'Reset your password',
       html: `
@@ -102,13 +104,8 @@ export async function sendPasswordResetEmailReal(email: string, token: string) {
       `
     });
 
-    if (error) {
-      console.error("❌ Resend Error:", error);
-      return false;
-    }
-    return true;
-  } catch (e) {
-    console.error("❌ Email failed:", e);
+  } catch {
+    console.error("❌ Email failed:")
     return false;
   }
 }
@@ -122,33 +119,31 @@ export async function sendVerificationEmail(
   name: string,
   role: string = 'CUSTOMER'
 ) {
-  if (qstash) {
+  if (qstash && sender && resend && process.env.QSTASH_CURRENT_SIGNING_KEY?.trim() && process.env.QSTASH_NEXT_SIGNING_KEY?.trim() && getBaseUrl().startsWith("https://")) {
     try {
       await qstash.publishJSON({
         url: `${getBaseUrl()}/api/jobs/send-email`,
         body: { type: 'VERIFICATION', email, token, name, role },
       });
-      console.log(`📡 Queued Verification Email via QStash to: ${email}`);
       return true;
-    } catch (err) {
-      console.error("❌ QStash dispatch failed, falling back to inline Resend email:", err);
+    } catch {
+      console.error("❌ QStash dispatch failed, falling back to inline email:")
     }
   }
   return sendVerificationEmailReal(email, token, name, role);
 }
 
 export async function sendPasswordResetEmail(email: string, token: string) {
-  if (qstash) {
+  if (qstash && sender && resend && process.env.QSTASH_CURRENT_SIGNING_KEY?.trim() && process.env.QSTASH_NEXT_SIGNING_KEY?.trim() && getBaseUrl().startsWith("https://")) {
     try {
       await qstash.publishJSON({
         url: `${getBaseUrl()}/api/jobs/send-email`,
         body: { type: 'RESET_PASSWORD', email, token },
       });
-      console.log(`📡 Queued Password Reset Email via QStash to: ${email}`);
       return true;
-    } catch (err) {
-      console.error("❌ QStash dispatch failed, falling back to inline Resend email:", err);
+    } catch {
+      console.error("❌ QStash dispatch failed, falling back to inline email:")
     }
   }
   return sendPasswordResetEmailReal(email, token);
-}
+}
