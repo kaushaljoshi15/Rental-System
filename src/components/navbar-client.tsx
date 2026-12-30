@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from "react"
 import Link from "next/link"
 import { LogoutLink } from "@/components/logout-button"
+import { InstallButton } from "./app-install"
 import { 
 ShoppingCart, User, Heart, ChevronDown, Package, Store, Gift, CreditCard, Bell, Headphones, Calendar, Ticket, MapPin, LogOut
  } from "lucide-react"
@@ -75,6 +76,7 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
         
         {/* Mobile-only Glass Jewel Action Pills */}
         <div className="flex md:hidden items-center gap-2 mr-0.5 select-none">
+          <InstallButton placement="header" />
           {/* Wishlist */}
           <Link 
             href={isLoggedIn ? "/?tab=wishlist" : "/login"} 
@@ -303,6 +305,7 @@ export function NavbarClient({ isLoggedIn, userName, email }: NavbarClientProps)
             }`}>
               <div className="bg-white rounded-2xl shadow-xl border border-stone-200 py-2.5 text-slate-700 text-xs overflow-hidden relative text-left">
                 <div className="py-1">
+                  <InstallButton placement="menu" onOpen={() => setActiveDropdown(null)} />
                   <Link onClick={() => setActiveDropdown(null)} href="/seller-center" className="flex items-center gap-3 px-4 py-2.5 shop-menu-link transition-colors font-semibold">
                     <Store className="w-4 h-4 text-slate-400" />
                     <span>Become a Seller</span>
