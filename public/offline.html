@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff9ee">
+  <meta name="robots" content="noindex">
+  <title>Reconnect to RentKart</title>
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; display: grid; place-items: center; min-height: 100vh; min-height: 100dvh;
+      font: 16px/1.55 system-ui,sans-serif; background: linear-gradient(#fff9ee, #fff); color: #16183d }
+    main { max-width: 25rem; padding: 32px 24px; text-align: center }
+    svg { display: block; margin: 0 auto 18px }
+    strong { font-size: 24px; letter-spacing: -1px }
+    strong span { color: #956321 }
+    h1 { font-size: 26px; margin: 24px 0 8px; line-height: 1.2; letter-spacing: -.7px }
+    p { margin: 0 0 24px; color: #525570 }
+    button { font: inherit; font-weight: 650; color: white; background: #191d46; border: none;
+      padding: 13px 36px; border-radius: 14px; min-width: 180px; cursor: pointer }
+    button:focus-visible { outline: 3px solid #c68a27; outline-offset: 4px }
+    button:active { background: #303570 }
+    small { display: block; margin-top: 26px; color: #62627a }
+  </style>
+</head>
+<body>
+  <main>
+    <svg width="88" height="88" viewBox="0 0 88 88" aria-hidden="true">
+      <circle cx="44" cy="44" r="44" fill="#ffe6aa"/>
+      <g fill="none" stroke="#191d46" stroke-width="5" stroke-linecap="round">
+        <path d="M20 36Q42 15 68 36M28 46Q44 32 60 46M37 55Q44 49 51 55"/>
+        <path d="M24 21L65 65" stroke="#ffe6aa" stroke-width="12"/>
+        <path d="M24 21L65 65"/>
+      </g>
+      <circle cx="44" cy="64" r="3.5" fill="#191d46"/>
+    </svg>
+    <strong>Rent<span>Kart</span></strong>
+    <h1>Let’s get you back online</h1>
+    <p>We couldn’t reach RentKart. Check your connection and try loading this page again.</p>
+    <button type="button" onclick="location.reload()">Try again</button>
+    <small>If you just paid, check My orders before making another payment.</small>
+  </main>
+</body>
+</html>

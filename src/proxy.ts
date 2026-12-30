@@ -80,8 +80,8 @@ export const config = {
      * Match all request paths except for:
      * - _next/static (static files)
      * - _next/image (image optimization files)
-     * - browser and Apple touch icons
+     * - browser and Apple touch icons, worker with its own CSP
      */
-    '/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|apple-touch-icon\\.png).*)',
+    '/((?!_next/static|_next/image|favicon\\.ico|icon\\.svg|apple-touch-icon\\.png|sw\\.js$).*)',
   ],
 }

@@ -14,6 +14,7 @@ export function NotificationHandler() {
     if (status !== "authenticated") return
     // 2. Poll notifications function
     const checkNotifications = async () => {
+      if (!navigator.onLine) return
       try {
         const res = await getUserNotifications()
         if (res.success && res.notifications) {
@@ -39,10 +40,15 @@ export function NotificationHandler() {
                 // Trigger Native Browser/OS notification (phone/computer)
                 if ("Notification" in window && Notification.permission === "granted") {
                   try {
-                    new Notification("RentKart", {
+                    const options = {
                       body: "Open RentKart to view the update.",
-                      icon: "/icon.svg"
-                    })
+                      icon: "/rentkart-192.png"
+                    }
+                    const worker = "serviceWorker" in navigator
+                      ? await navigator.serviceWorker.getRegistration()
+                      : undefined
+                    if (worker?.active) await worker.showNotification("RentKart", options)
+                    else new Notification("RentKart", options)
                   } catch (e) {
                     console.error("Failed to show native browser notification:", e)
                   }
