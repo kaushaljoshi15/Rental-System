@@ -1,12 +1,18 @@
 import { auth } from "@/auth"
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { SupportBot } from "@/components/support-bot";
 import { Suspense } from "react";
 import { BottomNav } from "@/components/bottom-nav";
 
+export const viewport: Viewport = {
+  themeColor: "#fff9ee",
+};
+
 export const metadata: Metadata = {
+  applicationName: "RentKart",
+  appleWebApp: { capable: true, title: "RentKart", statusBarStyle: "default" },
   metadataBase: new URL("https://www.rentkart.shop"),
   title: {
     default: "RentKart | Rent Anything, Anytime",
